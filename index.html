@@ -307,21 +307,23 @@ const rank={bad:0,warn:1,none:2,ok:3};
 
 
 /* ---------- Shared plant list stored in Home Assistant ---------- */
-const SYS_KEY="plant_hub_plants";let syncReady=false,syncT=null;
+const SYS_KEY="plant_hub_plants";let syncReady=false,syncT=null,syncDirty=false;
 function pullPlants(){
   wsCall({type:"frontend/get_system_data",key:SYS_KEY},m=>{
     const rv=m.success&&m.result?m.result.value:null;
     if(Array.isArray(rv)){
+      syncReady=true;
+      if(syncDirty||syncT){pushPlants();render();return}
       if(JSON.stringify(rv)!==JSON.stringify(S.plants)&&!S._sv){S.plants=rv;LS.set("ph.plants",rv)}
-      syncReady=true;render();
+      render();
     }else{syncReady=true;if(S.plants.length)pushPlants()}
   });
 }
 function pushPlants(){
-  if(!syncReady||isDemo())return;clearTimeout(syncT);
-  syncT=setTimeout(()=>{
+  if(isDemo())return;syncDirty=true;if(!syncReady)return;clearTimeout(syncT);
+  syncT=setTimeout(()=>{syncT=null;
     const v=S.plants;if(JSON.stringify(v).length>3500000){flash("Too many photos to share. Remove a few plant photos.");return}
-    wsCall({type:"frontend/set_system_data",key:SYS_KEY,value:v},m=>{if(!m.success)flash("Could not share the plant list: "+((m.error&&m.error.message)||"this Home Assistant user must be an administrator"))});
+    wsCall({type:"frontend/set_system_data",key:SYS_KEY,value:v},m=>{if(m.success)syncDirty=false;else flash("Could not share the plant list: "+((m.error&&m.error.message)||"this Home Assistant user must be an administrator"))});
   },600);
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&syncReady&&!isDemo())pullPlants()});
