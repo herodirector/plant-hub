@@ -660,7 +660,7 @@ function vChat(){
 
 /* ---------- Phone as Bluetooth reader (Android Chrome) ---------- */
 const MF={svc:"00001204-0000-1035-6875-776c65652105",mode:"00001a00-0000-1035-6875-776c65652105",data:"00001a01-0000-1035-6875-776c65652105",fw:"00001a02-0000-1035-6875-776c65652105"};
-const BTFILT={filters:[{namePrefix:"Flower"},{namePrefix:"Plant"}],optionalServices:[MF.svc]};
+const BTFILT={filters:[{namePrefix:"Flower"},{namePrefix:"Plant"}],optionalServices:[MF.svc,"00001206-0000-1035-6875-776c65652105","generic_access","device_information","battery_service","0000fe95-0000-1000-8000-00805f9b34fb"]};
 function btProblem(){
   if(navigator.bluetooth) return "";
   if(!window.isSecureContext) return "secure";
@@ -683,14 +683,14 @@ async function phoneScan(){
   try{
     step="connecting";
     const g=await Promise.race([dev.gatt.connect(),new Promise((_,r)=>setTimeout(()=>r(new Error("timed out, move closer and try again")),20000))]);
-    step="finding the sensor service on "+(dev.name||"device");
+    step="finding the sensor service on "+(dev.name||"device");await new Promise(r=>setTimeout(r,1500));
     let sv=null,g2=g;
     for(let t=0;t<3&&!sv;t++){
       try{sv=await g2.getPrimaryService(MF.svc)}
       catch(e){
         if(t===2){
-          let list="";try{list=(await g2.getPrimaryServices()).map(x=>x.uuid.slice(4,8)).join(", ")}catch(_){}
-          throw new Error("no sensor service (device name: "+(dev.name||"?")+(list?"; offers: "+list:"")+")")
+          let list="";try{list=(await g2.getPrimaryServices()).map(x=>x.uuid.slice(0,8)).join(", ")}catch(_){}
+          throw new Error("no sensor service (device name: "+(dev.name||"?")+"; visible services: "+(list||"none at all, the phone sees nothing on this sensor")+")")
         }
         try{g2.disconnect()}catch(_){}
         await new Promise(r=>setTimeout(r,1500));
