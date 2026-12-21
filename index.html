@@ -672,28 +672,34 @@ async function postState(ent,state,attrs){
   const r=await fetch(haBase()+"/api/states/"+ent,{method:"POST",headers:{"Authorization":"Bearer "+tok,"Content-Type":"application/json"},body:JSON.stringify({state:String(state),attributes:attrs})});
   if(!r.ok)throw new Error("Home Assistant said HTTP "+r.status);
 }
+function btSay(m){S.btmsg=m;try{const ae=document.activeElement;if(ae&&ae.blur)ae.blur()}catch(e){}render();flash(m);window.scrollTo(0,document.body.scrollHeight)}
 async function phoneScan(){
   const pr=btProblem();
-  if(pr){S.btmsg=pr==="secure"?"secure":"This browser cannot use Bluetooth. Use Chrome on an Android phone.";render();return}
-  let dev;
+  if(pr){btSay(pr==="secure"?"secure":"This browser cannot use Bluetooth. Use Chrome on an Android phone.");return}
+  let dev,step="choosing sensor";
   try{dev=await navigator.bluetooth.requestDevice(BTFILT)}
-  catch(e){S.btmsg=/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e);render();return}
-  S.btmsg="Reading the sensor. Keep the phone next to it…";render();
+  catch(e){btSay(/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e));return}
+  btSay("Paired with "+(dev.name||"sensor")+". Connecting, keep the phone next to it...");
   try{
-    const g=await dev.gatt.connect();
+    step="connecting";
+    const g=await Promise.race([dev.gatt.connect(),new Promise((_,r)=>setTimeout(()=>r(new Error("timed out, move closer and try again")),20000))]);
+    step="finding the sensor service";
     const sv=await g.getPrimaryService(MF.svc);
-    const mc=await sv.getCharacteristic(MF.mode);await mc.writeValue(new Uint8Array([0xA0,0x1F]));
+    step="waking the sensor";
+    const mc=await sv.getCharacteristic(MF.mode);
+    try{await mc.writeValueWithResponse(new Uint8Array([0xA0,0x1F]))}catch(e){await mc.writeValue(new Uint8Array([0xA0,0x1F]))}
+    step="reading the values";
     const d=(await (await sv.getCharacteristic(MF.data)).readValue());
     let bat=null;try{bat=(await (await sv.getCharacteristic(MF.fw)).readValue()).getUint8(0)}catch(e){}
     try{g.disconnect()}catch(e){}
     const v={temperature:d.getInt16(0,true)/10,illuminance:d.getUint32(3,true),moisture:d.getUint8(7),conductivity:d.getUint16(8,true)};
     if(bat!=null)v.battery=bat;
+    step="saving to Home Assistant";
     const id="phone_"+hash8(dev.id||dev.name||"x"),short=id.slice(-4).toUpperCase();
     const U={moisture:["%","moisture"],temperature:["°C","temperature"],illuminance:["lx","illuminance"],conductivity:["µS/cm",null],battery:["%","battery"]};
     for(const k of Object.keys(v)){await postState("sensor."+id+"_"+k,v[k],{unit_of_measurement:U[k][0],device_class:U[k][1]||undefined,friendly_name:"Plant Sensor "+short+" "+k,source:"Plant Hub phone Bluetooth"})}
-    S.btmsg="Done. Moisture "+v.moisture+"%, light "+v.illuminance+" lx, "+v.temperature+"°C. It is in the sensor list now.";
-  }catch(e){S.btmsg="Could not read the sensor: "+(e.message||e)+". Hold the phone right next to it and try again."}
-  render();
+    btSay("Done. Moisture "+v.moisture+"%, light "+v.illuminance+" lx, "+v.temperature+"°C. It is in the sensor list now.");
+  }catch(e){btSay("Failed while "+step+": "+(e.message||e))}
 }
 async function phoneBlink(){
   const pr=btProblem();if(pr){S.btmsg=pr==="secure"?"secure":"This browser cannot use Bluetooth.";render();return}
