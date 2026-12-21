@@ -683,8 +683,20 @@ async function phoneScan(){
   try{
     step="connecting";
     const g=await Promise.race([dev.gatt.connect(),new Promise((_,r)=>setTimeout(()=>r(new Error("timed out, move closer and try again")),20000))]);
-    step="finding the sensor service";
-    const sv=await g.getPrimaryService(MF.svc);
+    step="finding the sensor service on "+(dev.name||"device");
+    let sv=null,g2=g;
+    for(let t=0;t<3&&!sv;t++){
+      try{sv=await g2.getPrimaryService(MF.svc)}
+      catch(e){
+        if(t===2){
+          let list="";try{list=(await g2.getPrimaryServices()).map(x=>x.uuid.slice(4,8)).join(", ")}catch(_){}
+          throw new Error("no sensor service (device name: "+(dev.name||"?")+(list?"; offers: "+list:"")+")")
+        }
+        try{g2.disconnect()}catch(_){}
+        await new Promise(r=>setTimeout(r,1500));
+        g2=await dev.gatt.connect();
+      }
+    }
     step="waking the sensor";
     const mc=await sv.getCharacteristic(MF.mode);
     try{await mc.writeValueWithResponse(new Uint8Array([0xA0,0x1F]))}catch(e){await mc.writeValue(new Uint8Array([0xA0,0x1F]))}
