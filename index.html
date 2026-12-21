@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Plant Hub">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Plant%20Hub%22%2C%22short_name%22%3A%22Plant%20Hub%22%2C%22start_url%22%3A%22/local/plant-hub/index.html%22%2C%22scope%22%3A%22/local/plant-hub/%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23000000%22%2C%22theme_color%22%3A%22%23000000%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage/png%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAAEH0lEQVR4Xu3dPW4bVxSG4VHgFRhI4yKll2EErtNqE1lFVuFNuHVtGFqK2mzCMBgwihTRw/nm55zL52ltztC4r869xMDi3dv37yZY6pelL4QfBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBETkTfTqhn77/OG1d/14/9DwH3Swuxv5tp4L3bykpPnGD%2BiqdJ6S0RwjB7Q4HRnNN2ZAq6QjozkG/BS2ej3TtMk1xzBaQFvUc7LdlVsbKqCt13jr63c0TkD7rO4%2Bd2lkkID2XNc971XfCAHtv6L737GsEQLiQO0DOmoYHHXfanoHdOwqHnv3InoHxOEaB1RhAFR4D8fqGlCdlavzTg7RNSCKaPk0vuAP/eP9w5/f/nptUT/9/uofdSeg1B%2B/fpx/ifFKEtBCV3Xz0jAl9TsDVdi/wnqmabqw3/XSbwIdG1CezjPdR1GzCTRYPQOMomYBHWj12XPWejsT0Czb1XPStyEB/dzW9bRuqFNAhxyA9qmnb0OdAtrfnvU0bUhAr9q/no4NCej/HVVPu4YERKRNQHueoI8dP72GUJuAqElAz1UYP42GkICICOg/6oyfLkNIQEQE9K9q46fFEBIQEQEREdA/au5f9XcxAREREBEB/VB5/yq%2BiwmIiICItAnIV5/U1CYgahJQgxN05XO0gIgIiEingJyjC%2BoUEAUJiIiAiDQLyDGommYBUU2/gAyhUvoFRCkCItIyILtYHS0Doo6uAa04hL78/bXOelxQ81eSdw1omtZsiMUaB0QFvQNacSNjmTfLXlbH4/3DFr/97uXBqP5//TlE7wm0lvrn6Jon6GkaIiAb2YEGmUAaOsogAeWf6ivvYmX3r0G2sDNzaH/jTKATDe1stICShmruYpX3r9G2sKd7mVG0jwEnUJJRtSFUfPwMO4Geerw3jTbU/lHGTOcd7cJzj9Pf%2BTQ9FPkK3PrjZ5puJiAf9Tcy8hlosQo/%2BhXewxwCIiKgirqMn5v4FNZOo3oEVE6vegRUS7t6BFRIx3oEVEXTegR0he3WeLsr78DH%2BCtssdJbXHNPt/IsbC2n9V7lYVn3dE5MoCXytc%2BvUIQJtNC5gKum0TDdnAkoNaek8boR0PoGruQCZyAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIicvf2/bvoAtw2E4iIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiMh3wMTMfOJkHwsAAAAASUVORK5CYII%3D%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image/png%22%2C%22purpose%22%3A%22any%22%7D%2C%7B%22src%22%3A%22data%3Aimage/png%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAIAAAB7GkOtAAAMCklEQVR4Xu3cO25cxxZAUepBIxDgRIFDDcMwHDvVJDwKjcKTcOr4weBQlL5JPAg0KIqf5r3N/lTVXitwJMHsG5xdpy5b7z58%2BngDQM9/eh8ZgG8EACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAot5HPzdD%2BvmvX7b/XF8/327/w8BT7z58%2Bui5cC27Jv5hegB7CQCXdsKh/xIxgC0EgAu5wNx/SgngAAHg7K4y%2Bh%2BSAXiWAHBGVx/9MgA2AC5tqNEvA2AD4BKGHf0yAI%2B4AuJkphj9MgD3BIATmG70ywDc3PinIHizqaf/zc30Pz8czQbA8WYf/Y/4bVFq/GNwHGmx6W8VIEgAOMZ60//Oqp8LnuUKiH0iI9J1EAU2AHaITH%2BrABECwFad6e86iAgBYJPa9NcACgSA1zWnvwawPAHgFeXprwGsTQA4xPTXABYmALzI9H/I02A9AsDzzLunPBMWIwCYdDtoACsRAB4z4w7zfFiGAPAD020LT4k1CABAlADwnYPtdp4VCxAA/mWi7eWJMTsB4Buz7DieG1MTAIAoAcAx9k0sAcxLAOrMr7fzDJmUAKSZXKfiSTIjAQCIEoAuh9bT8jyZjgBEmVbn4KkyFwEAiBKAIgfV8/FsmYgAAEQJQI4j6rl5wsxCAACiBKDF4fQyPGemIAAhptIledqMTwAAogSgwoH08jxzBicAAFECkOAoei2ePCMTAIAoAQCIevfh08foR89wC3F1Xz/fPvsz/PHPl%2B0/25%2B/7vjDsMX7LX8IOIldE/%2BRR39XD3g7G8DiHP%2Bv7veffjv3zyAGHEcAFicA13KBuf%2BUErCLAKzM9L%2B8q8x9JeA4ArAyAbikQUb/QxYCDhOAlQnAZQw4%2BmWALQRgWab/BQw%2B%2BmUAG0CUAJzVRKNfBniJbwLDbpNO/5ubN30RgfW4AlqT4/%2BZzDv6H/F%2BmJsbGwBstsz0twpwxwawJhvAaa00%2Bq0C3PMOYEGm/2ktPP2tAnECAIesPf3vvOWfqGNqroAWZAM4icLodx0UZwNYjel/EsHpbxUIEgB4rDn9XQcFCQD8oDz9NaBGAOA7018DUgRgKV4AvIXp/5BfDSoQAPjG9H9KA5YnAGD6v0gD1iYA1Dn7H6YBCxOAdXgBcATTfwsNWJUA0GX6b6cBSxIAgCgBIMrxfy9LwHoEgCLT/zgasBgBWIQ3wNuZ/m%2BhASsRAFpM/7fTgGUIAECUABDi%2BH8qloA1CAAVpv9pacACBAAgSgBW4FeAXuX4fw6WgNkJAOsz/c9HA6YmAABRAsDiHP/PzRIwLwEAiBIAVub4fxmWgEkJAMsy/S9JA2YkAABRAjA9XwJ4luP/5VkCpiMAAFECwIIc/6/FEjAXAQCIEgBW4/h/XZaAiQgAQJQAsBTH/xFYAmYhAABRAgAQJQCsw/3PONwCTUEAAKIEgEU4/o/GEjA%2BAQCIEgCAKAFgBe5/xuQWaHACABAlAABRAsD03P%2BMzC3QyAQAIEoAAKIEgLm5/xmfW6BhCQBAlAAARAkAE3P/Mwu3QGMSAIAoAZje18%2B3038G4BoEACBKAJiVFwBz8RpgQAIAECUAAFECABAlAABRAsCUvAGekffAoxGAFfgqAHAEAQCIEgCAKAEAiBIAgCgBYD5%2BBWhefhFoKAKwCL8IBOwlAABRAgAQJQAAUQIAECUA6/AeGNhFAACiBIDJ%2BBLA7HwVYBwCABAlAEvxGgDYTgAAogQAIEoAAKIEYDVeAwAbCQBAlAAARAnAgtwCAVsIAECUAABECcCa3AIBrxIAgCgBAIgSgGW5BQIOEwCAKAEAiBKAlbkFAg4QAIAoAVicJQB4iQAARAnA%2BiwBwLMEgMn8/b//TvYT86M/f/3ikQxCAACiBCDBLRDwlAAARAlAhSUAeEQAAKIEIMQSADwkAC0aANwTAObjqwDz8iWAoQhAjiUAuCMAAFECUGQJAGwAAF02gChLACAAXVM3wC8CzcivAI1GAACiBCBt6iUAeCMBqNMAyHqf/eTc%2B/r59ue/fln7gex6Z/D7T7%2Bt/TTgjg2AWe2a6VydN8ADEgC%2BcREEQQLAvzQAagSA7zQAUgSAiXkNMAsvAMYkAPzAEgAdAsBjGgARAsAzJmqAW6Dxuf8ZlgDwvIkaABxHAHiRBsDaBIBDpmiAW6CRuf8ZmQDwiikaABxBAHidBsCSBIBNBm%2BAW6Axuf8ZnACw1eANAPYSAHbQAFiJALDP18%2B3Y2bALdBo3P%2BMTwA4xpgNAHYRAI40YAMsAeNw/J%2BCAHC8Ya%2BDgC0EgLcacBUAthAATmCcVcAt0Ajc/8xCADiZcTIAbCEAnNjVM2AJuC7H/4kIAGdx9QwArxIAzuhaGbAEXIvj/1wEgLO7VgaAw957QFzG/W%2BL/vzXL%2Bf%2BP379fPvnze0f/3w59/%2BIhxz/pyMAXNrD7w2cMAa%2BjgB7vfvw6ePevwNnsqsHWyb%2B/RKw663A7z/9dqYPuDDH/xkJAIu7a4AAnJXpPykvgQGiBIDFOZyemyc8LwEAiBIA1ueIej6e7dQEADiS6T87AQCIEgDgGI7/CxAAYDfTfw0CABAlAMA%2Bjv/LEABgB9N/JQIAbGX6L0YAgE1M//UIAECUAACvc/xfkgAArzD9VyUAwCGm/8IEAHiR6b82AQCeZ/ovTwCAZ5j%2BBQIAPGb6RwgA8APTv0MAwPn3O9M/RQDgGc052PzUZe/LHx4OuJuGf/zz7b/LM/qbbADwegbWZvpnCQC8Yu35uPan4zBXQPC6Ja%2BDjH5sALDVShNzpc/C0WwAsMMCq4DRzz0bAOw27wyd9yfnHGwAcIzpVgGjn6cEAI43RQaMfl4iAPBWw2bA6OcwAYDTGCoDRj9bCACc0v3kvcq/IWHus4sAwFlcsgTmPscRADivh9P5hGuBoc/bCQBczqOpvasHJj4nJwBwNWY61%2BWbwABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABR7z58%2Bhj96ABtNgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCI%2Bj/YvA3rcM4eqgAAAABJRU5ErkJggg%3D%3D%22%2C%22sizes%22%3A%22512x512%22%2C%22type%22%3A%22image/png%22%2C%22purpose%22%3A%22any%22%7D%2C%7B%22src%22%3A%22data%3Aimage/png%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAIAAAB7GkOtAAAMCklEQVR4Xu3cO25cxxZAUepBIxDgRIFDDcMwHDvVJDwKjcKTcOr4weBQlL5JPAg0KIqf5r3N/lTVXitwJMHsG5xdpy5b7z58%2BngDQM9/eh8ZgG8EACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAot5HPzdD%2BvmvX7b/XF8/327/w8BT7z58%2Bui5cC27Jv5hegB7CQCXdsKh/xIxgC0EgAu5wNx/SgngAAHg7K4y%2Bh%2BSAXiWAHBGVx/9MgA2AC5tqNEvA2AD4BKGHf0yAI%2B4AuJkphj9MgD3BIATmG70ywDc3PinIHizqaf/zc30Pz8czQbA8WYf/Y/4bVFq/GNwHGmx6W8VIEgAOMZ60//Oqp8LnuUKiH0iI9J1EAU2AHaITH%2BrABECwFad6e86iAgBYJPa9NcACgSA1zWnvwawPAHgFeXprwGsTQA4xPTXABYmALzI9H/I02A9AsDzzLunPBMWIwCYdDtoACsRAB4z4w7zfFiGAPAD020LT4k1CABAlADwnYPtdp4VCxAA/mWi7eWJMTsB4Buz7DieG1MTAIAoAcAx9k0sAcxLAOrMr7fzDJmUAKSZXKfiSTIjAQCIEoAuh9bT8jyZjgBEmVbn4KkyFwEAiBKAIgfV8/FsmYgAAEQJQI4j6rl5wsxCAACiBKDF4fQyPGemIAAhptIledqMTwAAogSgwoH08jxzBicAAFECkOAoei2ePCMTAIAoAQCIevfh08foR89wC3F1Xz/fPvsz/PHPl%2B0/25%2B/7vjDsMX7LX8IOIldE/%2BRR39XD3g7G8DiHP%2Bv7veffjv3zyAGHEcAFicA13KBuf%2BUErCLAKzM9L%2B8q8x9JeA4ArAyAbikQUb/QxYCDhOAlQnAZQw4%2BmWALQRgWab/BQw%2B%2BmUAG0CUAJzVRKNfBniJbwLDbpNO/5ubN30RgfW4AlqT4/%2BZzDv6H/F%2BmJsbGwBstsz0twpwxwawJhvAaa00%2Bq0C3PMOYEGm/2ktPP2tAnECAIesPf3vvOWfqGNqroAWZAM4icLodx0UZwNYjel/EsHpbxUIEgB4rDn9XQcFCQD8oDz9NaBGAOA7018DUgRgKV4AvIXp/5BfDSoQAPjG9H9KA5YnAGD6v0gD1iYA1Dn7H6YBCxOAdXgBcATTfwsNWJUA0GX6b6cBSxIAgCgBIMrxfy9LwHoEgCLT/zgasBgBWIQ3wNuZ/m%2BhASsRAFpM/7fTgGUIAECUABDi%2BH8qloA1CAAVpv9pacACBAAgSgBW4FeAXuX4fw6WgNkJAOsz/c9HA6YmAABRAsDiHP/PzRIwLwEAiBIAVub4fxmWgEkJAMsy/S9JA2YkAABRAjA9XwJ4luP/5VkCpiMAAFECwIIc/6/FEjAXAQCIEgBW4/h/XZaAiQgAQJQAsBTH/xFYAmYhAABRAgAQJQCsw/3PONwCTUEAAKIEgEU4/o/GEjA%2BAQCIEgCAKAFgBe5/xuQWaHACABAlAABRAsD03P%2BMzC3QyAQAIEoAAKIEgLm5/xmfW6BhCQBAlAAARAkAE3P/Mwu3QGMSAIAoAZje18%2B3038G4BoEACBKAJiVFwBz8RpgQAIAECUAAFECABAlAABRAsCUvAGekffAoxGAFfgqAHAEAQCIEgCAKAEAiBIAgCgBYD5%2BBWhefhFoKAKwCL8IBOwlAABRAgAQJQAAUQIAECUA6/AeGNhFAACiBIDJ%2BBLA7HwVYBwCABAlAEvxGgDYTgAAogQAIEoAAKIEYDVeAwAbCQBAlAAARAnAgtwCAVsIAECUAABECcCa3AIBrxIAgCgBAIgSgGW5BQIOEwCAKAEAiBKAlbkFAg4QAIAoAVicJQB4iQAARAnA%2BiwBwLMEgMn8/b//TvYT86M/f/3ikQxCAACiBCDBLRDwlAAARAlAhSUAeEQAAKIEIMQSADwkAC0aANwTAObjqwDz8iWAoQhAjiUAuCMAAFECUGQJAGwAAF02gChLACAAXVM3wC8CzcivAI1GAACiBCBt6iUAeCMBqNMAyHqf/eTc%2B/r59ue/fln7gex6Z/D7T7%2Bt/TTgjg2AWe2a6VydN8ADEgC%2BcREEQQLAvzQAagSA7zQAUgSAiXkNMAsvAMYkAPzAEgAdAsBjGgARAsAzJmqAW6Dxuf8ZlgDwvIkaABxHAHiRBsDaBIBDpmiAW6CRuf8ZmQDwiikaABxBAHidBsCSBIBNBm%2BAW6Axuf8ZnACw1eANAPYSAHbQAFiJALDP18%2B3Y2bALdBo3P%2BMTwA4xpgNAHYRAI40YAMsAeNw/J%2BCAHC8Ya%2BDgC0EgLcacBUAthAATmCcVcAt0Ajc/8xCADiZcTIAbCEAnNjVM2AJuC7H/4kIAGdx9QwArxIAzuhaGbAEXIvj/1wEgLO7VgaAw957QFzG/W%2BL/vzXL%2Bf%2BP379fPvnze0f/3w59/%2BIhxz/pyMAXNrD7w2cMAa%2BjgB7vfvw6ePevwNnsqsHWyb%2B/RKw663A7z/9dqYPuDDH/xkJAIu7a4AAnJXpPykvgQGiBIDFOZyemyc8LwEAiBIA1ueIej6e7dQEADiS6T87AQCIEgDgGI7/CxAAYDfTfw0CABAlAMA%2Bjv/LEABgB9N/JQIAbGX6L0YAgE1M//UIAECUAACvc/xfkgAArzD9VyUAwCGm/8IEAHiR6b82AQCeZ/ovTwCAZ5j%2BBQIAPGb6RwgA8APTv0MAwPn3O9M/RQDgGc052PzUZe/LHx4OuJuGf/zz7b/LM/qbbADwegbWZvpnCQC8Yu35uPan4zBXQPC6Ja%2BDjH5sALDVShNzpc/C0WwAsMMCq4DRzz0bAOw27wyd9yfnHGwAcIzpVgGjn6cEAI43RQaMfl4iAPBWw2bA6OcwAYDTGCoDRj9bCACc0v3kvcq/IWHus4sAwFlcsgTmPscRADivh9P5hGuBoc/bCQBczqOpvasHJj4nJwBwNWY61%2BWbwABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABR7z58%2Bhj96ABtNgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCI%2Bj/YvA3rcM4eqgAAAABJRU5ErkJggg%3D%3D%22%2C%22sizes%22%3A%22512x512%22%2C%22type%22%3A%22image/png%22%2C%22purpose%22%3A%22maskable%22%7D%5D%7D">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAAEH0lEQVR4Xu3dPW4bVxSG4VHgFRhI4yKll2EErtNqE1lFVuFNuHVtGFqK2mzCMBgwihTRw/nm55zL52ltztC4r869xMDi3dv37yZY6pelL4QfBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBETkTfTqhn77/OG1d/14/9DwH3Swuxv5tp4L3bykpPnGD+iqdJ6S0RwjB7Q4HRnNN2ZAq6QjozkG/BS2ej3TtMk1xzBaQFvUc7LdlVsbKqCt13jr63c0TkD7rO4+d2lkkID2XNc971XfCAHtv6L737GsEQLiQO0DOmoYHHXfanoHdOwqHnv3InoHxOEaB1RhAFR4D8fqGlCdlavzTg7RNSCKaPk0vuAP/eP9w5/f/nptUT/9/uofdSeg1B+/fpx/ifFKEtBCV3Xz0jAl9TsDVdi/wnqmabqw3/XSbwIdG1CezjPdR1GzCTRYPQOMomYBHWj12XPWejsT0Czb1XPStyEB/dzW9bRuqFNAhxyA9qmnb0OdAtrfnvU0bUhAr9q/no4NCej/HVVPu4YERKRNQHueoI8dP72GUJuAqElAz1UYP42GkICICOg/6oyfLkNIQEQE9K9q46fFEBIQEQEREdA/au5f9XcxAREREBEB/VB5/yq+iwmIiICItAnIV5/U1CYgahJQgxN05XO0gIgIiEingJyjC+oUEAUJiIiAiDQLyDGommYBUU2/gAyhUvoFRCkCItIyILtYHS0Doo6uAa04hL78/bXOelxQ81eSdw1omtZsiMUaB0QFvQNacSNjmTfLXlbH4/3DFr/97uXBqP5//TlE7wm0lvrn6Jon6GkaIiAb2YEGmUAaOsogAeWf6ivvYmX3r0G2sDNzaH/jTKATDe1stICShmruYpX3r9G2sKd7mVG0jwEnUJJRtSFUfPwMO4Geerw3jTbU/lHGTOcd7cJzj9Pf+TQ9FPkK3PrjZ5puJiAf9Tcy8hlosQo/+hXewxwCIiKgirqMn5v4FNZOo3oEVE6vegRUS7t6BFRIx3oEVEXTegR0he3WeLsr78DH+CtssdJbXHNPt/IsbC2n9V7lYVn3dE5MoCXytc+vUIQJtNC5gKum0TDdnAkoNaek8boR0PoGruQCZyAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIicvf2/bvoAtw2E4iIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiMh3wMTMfOJkHwsAAAAASUVORK5CYII=">
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAAEH0lEQVR4Xu3dPW4bVxSG4VHgFRhI4yKll2EErtNqE1lFVuFNuHVtGFqK2mzCMBgwihTRw/nm55zL52ltztC4r869xMDi3dv37yZY6pelL4QfBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBETkTfTqhn77/OG1d/14/9DwH3Swuxv5tp4L3bykpPnGD+iqdJ6S0RwjB7Q4HRnNN2ZAq6QjozkG/BS2ej3TtMk1xzBaQFvUc7LdlVsbKqCt13jr63c0TkD7rO4+d2lkkID2XNc971XfCAHtv6L737GsEQLiQO0DOmoYHHXfanoHdOwqHnv3InoHxOEaB1RhAFR4D8fqGlCdlavzTg7RNSCKaPk0vuAP/eP9w5/f/nptUT/9/uofdSeg1B+/fpx/ifFKEtBCV3Xz0jAl9TsDVdi/wnqmabqw3/XSbwIdG1CezjPdR1GzCTRYPQOMomYBHWj12XPWejsT0Czb1XPStyEB/dzW9bRuqFNAhxyA9qmnb0OdAtrfnvU0bUhAr9q/no4NCej/HVVPu4YERKRNQHueoI8dP72GUJuAqElAz1UYP42GkICICOg/6oyfLkNIQEQE9K9q46fFEBIQEQEREdA/au5f9XcxAREREBEB/VB5/yq+iwmIiICItAnIV5/U1CYgahJQgxN05XO0gIgIiEingJyjC+oUEAUJiIiAiDQLyDGommYBUU2/gAyhUvoFRCkCItIyILtYHS0Doo6uAa04hL78/bXOelxQ81eSdw1omtZsiMUaB0QFvQNacSNjmTfLXlbH4/3DFr/97uXBqP5//TlE7wm0lvrn6Jon6GkaIiAb2YEGmUAaOsogAeWf6ivvYmX3r0G2sDNzaH/jTKATDe1stICShmruYpX3r9G2sKd7mVG0jwEnUJJRtSFUfPwMO4Geerw3jTbU/lHGTOcd7cJzj9Pf+TQ9FPkK3PrjZ5puJiAf9Tcy8hlosQo/+hXewxwCIiKgirqMn5v4FNZOo3oEVE6vegRUS7t6BFRIx3oEVEXTegR0he3WeLsr78DH+CtssdJbXHNPt/IsbC2n9V7lYVn3dE5MoCXytc+vUIQJtNC5gKum0TDdnAkoNaek8boR0PoGruQCZyAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIicvf2/bvoAtw2E4iIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiMh3wMTMfOJkHwsAAAAASUVORK5CYII=">
+<title>Plant Hub</title>
+<meta name="claude:search" content="Plant Hub is a dark, iOS-style plant care app. It shows a list of houseplants with photos and live moisture, light, temperature and fertility readings, flags plants that need water or light, and lets you add a photo per plant. This preview runs on made-up demo data. Also known as a plant monitor dashboard or Flower Care replacement.">
+
+<style>
+:root{--bg:#000;--card:#1C1C1E;--card2:#2C2C2E;--line:#38383A;--txt:#fff;--dim:#AEAEB2;--faint:#636366;--ok:#30D158;--warn:#FFD60A;--bad:#FF453A;--blue:#0A84FF;--r:24px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"SF Pro Display","SF Pro Text",system-ui,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 24px)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+input,select{font:inherit;color:var(--txt);background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;width:100%;outline:none}
+input:focus,select:focus{border-color:var(--blue)}
+label.f{display:block;font-size:13px;color:var(--dim);margin:14px 4px 6px}
+#app{max-width:980px;margin:0 auto;padding:0 16px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:18px 4px 8px}
+.top h1{font-size:34px;font-weight:700;letter-spacing:-.8px;margin:0}
+.sub{font-size:14px;color:var(--dim);margin:2px 4px 0}
+.icbtn{width:40px;height:40px;border-radius:50%;background:var(--card);display:grid;place-items:center}
+.icbtn svg{width:20px;height:20px;stroke:var(--dim);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:5px 10px;border-radius:99px;background:var(--card2);color:var(--dim)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+.banner{display:flex;align-items:center;gap:14px;border-radius:var(--r);padding:14px;margin:14px 0}
+.banner.bad{background:#2A1412}.banner.ok{background:#12261A}.banner.warn{background:#2A2410}
+.banner .t{font-size:12px;font-weight:700;letter-spacing:.4px}
+.banner.bad .t{color:#FF8A80}.banner.ok .t{color:#7CE69A}.banner.warn .t{color:#FFE066}
+.banner .n{font-size:20px;font-weight:700;letter-spacing:-.3px}
+.banner .d{font-size:14px;color:#E5E5EA}
+.ph{position:relative;overflow:hidden;background:#243B2B;flex-shrink:0;display:grid;place-items:center}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ph span{font-size:28px;font-weight:700;color:#ffffff90}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{background:var(--card);border-radius:var(--r);padding:12px;display:flex;gap:14px;align-items:center;text-align:left;width:100%}
+.card .ph{width:84px;height:84px;border-radius:18px}
+.card .b{flex:1;min-width:0}
+.card .nm{font-size:18px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .sp{font-size:13px;color:var(--dim);font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{font-size:12px;font-weight:600;padding:4px 9px;border-radius:99px;background:var(--card2);color:var(--dim)}
+.chip.bad{background:#3A1A17;color:#FF8A80}.chip.warn{background:#3A3210;color:#FFE066}.chip.ok{background:#12261A;color:#7CE69A}
+.rd{font-size:13px;color:var(--dim);margin-top:6px}
+.hero{height:280px;border-radius:var(--r);margin:8px 0 14px}
+.back{display:inline-flex;align-items:center;gap:4px;color:var(--blue);font-size:17px;padding:12px 4px}
+.sect{background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.gauge{margin:12px 0}
+.gauge .h{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}
+.gauge .h b{font-weight:600}.gauge .h span{color:var(--dim)}
+.bar{height:10px;border-radius:99px;background:var(--card2);position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--ok)}
+.bar i.warn{background:var(--warn)}.bar i.bad{background:var(--bad)}
+.bar u{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff9}
+.chat{display:flex;flex-direction:column;gap:8px;margin-bottom:150px}
+.bub{max-width:85%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:1.4;white-space:pre-wrap}
+.bub.u{align-self:flex-end;background:var(--blue)}.bub.a{align-self:flex-start;background:var(--card2)}
+.arow{display:flex;gap:8px;align-items:flex-end;align-self:flex-start;max-width:92%}.arow .bub{max-width:none}
+.bub .ph1{font-size:12px;opacity:.8;margin-bottom:4px}
+.composer{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#000;border-top:1px solid var(--line);max-width:640px;margin:auto}
+textarea{font:inherit;color:var(--txt);background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;width:100%;outline:none;resize:none}
+.lnk{color:var(--blue);background:none;font-size:inherit}
+.btn{display:block;width:100%;text-align:center;padding:14px;border-radius:16px;background:var(--blue);font-weight:600;margin-top:10px}
+.btn.alt{background:var(--card2)}.btn.red{background:#3A1A17;color:#FF8A80}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.note{font-size:13px;color:var(--dim);line-height:1.45;margin:8px 4px}
+.msg{font-size:14px;padding:12px 14px;border-radius:14px;background:var(--card2);margin-top:10px;line-height:1.4}
+.fab{position:fixed;right:20px;bottom:calc(env(safe-area-inset-bottom) + 20px);width:58px;height:58px;border-radius:50%;background:var(--blue);display:grid;place-items:center;box-shadow:0 6px 20px #0A84FF55}
+.fab svg{width:26px;height:26px;stroke:#fff;stroke-width:2.4;fill:none;stroke-linecap:round}
+.rooms{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;margin:0 -16px;padding-left:16px;padding-right:16px;scrollbar-width:none}
+.rooms::-webkit-scrollbar{display:none}
+.rm{flex:none;font-size:14px;font-weight:600;padding:8px 14px;border-radius:99px;background:var(--card);color:var(--dim);white-space:nowrap}
+.rm.on{background:#fff;color:#000}.rm b{font-weight:600;opacity:.6;margin-left:4px}.rm i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:6px;background:var(--bad)}.rm i.warn{background:var(--warn)}
+.rh{font-size:13px;font-weight:700;letter-spacing:.5px;color:var(--dim);text-transform:uppercase;margin:18px 4px 8px}
+.qc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.qc button{font-size:13px;padding:6px 11px;border-radius:99px;background:var(--card2);color:var(--dim)}.qc button.on{background:var(--blue);color:#fff}
+.care dt{font-size:12px;font-weight:700;letter-spacing:.4px;color:var(--dim);text-transform:uppercase;margin:14px 0 3px}.care dd{margin:0;font-size:15px;line-height:1.45}
+.todo{background:#2A1412;border-radius:16px;padding:12px 14px;margin-top:10px;font-size:14px;line-height:1.45}.todo b{color:#FF8A80}
+.res{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:14px;background:var(--card2);margin-top:8px}.res small{display:block;color:var(--dim);font-style:italic}
+.attr{font-size:11px;color:var(--faint);margin:10px 4px 0;line-height:1.4}
+.empty{text-align:center;color:var(--dim);padding:48px 16px;line-height:1.5}
+input[type=range]{padding:0;height:28px;accent-color:var(--blue);background:none;border:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<input id="file" type="file" accept="image/*" style="display:none">
+<input id="cam" type="file" accept="image/*" capture="environment" style="display:none">
+<script>
+"use strict";
+/* ---------- species presets (starting values you can tune per plant) ---------- */
+const PRESETS=[
+ {key:"ficus-microcarpa",name:"Ficus microcarpa",photo:"photos/ficus-microcarpa.jpg",minMoisture:25,minLux:1500},
+ {key:"bougainvillea",name:"Bougainvillea",photo:"photos/bougainvillea.jpg",minMoisture:20,minLux:8000},
+ {key:"ficus-elastica",name:"Ficus elastica",photo:"photos/ficus-elastica.jpg",minMoisture:25,minLux:1500},
+ {key:"philodendron",name:"Philodendron",photo:"",minMoisture:30,minLux:600},
+ {key:"dypsis-lutescens",name:"Dypsis lutescens",photo:"",minMoisture:30,minLux:1500},
+ {key:"zamioculcas",name:"Zamioculcas zamiifolia",photo:"photos/zamioculcas.jpg",minMoisture:10,minLux:300},
+ {key:"licuala-grandis",name:"Licuala grandis",photo:"photos/licuala.jpg",minMoisture:30,minLux:1000},
+ {key:"acanthocereus",name:"Acanthocereus tetragonus",photo:"photos/acanthocereus.jpg",minMoisture:8,minLux:5000},
+ {key:"other",name:"Other plant",photo:"",minMoisture:25,minLux:1000}
+];
+const presetOf=k=>PRESETS.find(p=>p.key===k)||PRESETS[PRESETS.length-1];
+
+/* ---------- care library (offline, written by hand) ---------- */
+const TYPES={
+ cactus:{label:"Cactus",minMoisture:8,maxMoisture:40,minLux:5000,
+  water:"Water deeply, then let the soil dry out completely. Roughly every 2 to 3 weeks in hot weather, far less in cool months. Never leave it sitting in water.",
+  light:"Full sun, at least 6 hours a day. Too little light makes it thin and pale.",
+  soil:"Gritty cactus mix with extra perlite or sand, in a pot with a drainage hole.",
+  feed:"Half-strength cactus fertiliser every 6 to 8 weeks in the growing season. None in winter.",
+  humidity:"Dry air is fine.",
+  watch:"Soft, yellow or see-through stems mean too much water. Wrinkled, shrunken stems mean it needs a drink."},
+ succulent:{label:"Succulent",minMoisture:10,maxMoisture:45,minLux:3000,
+  water:"Soak the soil, then wait until it is dry again. About every 1 to 2 weeks in warm weather. Water the soil, not the leaves.",
+  light:"Bright light with a few hours of direct sun. Stretching toward the window means it needs more.",
+  soil:"Fast-draining succulent mix, drainage hole.",
+  feed:"Light feed once a month in the growing season.",
+  humidity:"Dry air is fine.",
+  watch:"Mushy or translucent leaves mean overwatering. Shrivelled leaves mean thirst."},
+ zz:{label:"Drought-tolerant foliage (ZZ, snake plant)",minMoisture:10,maxMoisture:50,minLux:300,
+  water:"Let the soil dry almost completely, then water well. Every 2 to 3 weeks is normal. It stores water in its roots and forgives forgetting, but not soggy soil.",
+  light:"Low to bright indirect light. Handles dim corners. Avoid hot direct sun.",
+  soil:"Well-draining potting mix with some perlite.",
+  feed:"Every 6 to 8 weeks in the growing season, half strength.",
+  humidity:"Normal indoor air.",
+  watch:"Yellow, mushy stems at the base mean root rot from overwatering."},
+ ficus:{label:"Ficus",minMoisture:25,maxMoisture:65,minLux:1500,
+  water:"Water when the top 3 to 4 cm of soil is dry. Soak until it drains, then empty the saucer. Keep it steady: swings make it drop leaves.",
+  light:"Bright indirect light, some direct morning sun is fine. Does not like being moved.",
+  soil:"Rich, well-draining potting mix.",
+  feed:"Balanced fertiliser every 4 to 6 weeks in the growing season.",
+  humidity:"Average. Wipe the leaves now and then.",
+  watch:"Sudden leaf drop usually means a move, a draught, or overwatering."},
+ palm:{label:"Palm",minMoisture:30,maxMoisture:70,minLux:1500,
+  water:"Keep the soil lightly moist, never soaking. Water when the top 2 to 3 cm are dry. Use rain or filtered water if tips go brown.",
+  light:"Bright indirect light. Shade from harsh afternoon sun, which scorches the fronds.",
+  soil:"Light, airy palm mix with good drainage.",
+  feed:"Palm fertiliser every 6 to 8 weeks in the growing season (needs magnesium).",
+  humidity:"Likes humid air. Mist or group with other plants if the air is dry.",
+  watch:"Brown tips mean dry air or salts in the water. Yellow lower fronds can be normal ageing."},
+ aroid:{label:"Leafy tropical (philodendron, pothos, monstera)",minMoisture:30,maxMoisture:70,minLux:600,
+  water:"Water when the top 2 to 3 cm of soil is dry, until it runs out the bottom. Weekly in warm weather, less when cooler.",
+  light:"Medium to bright indirect light. Tolerates lower light but grows slowly. No harsh direct sun.",
+  soil:"Chunky, airy potting mix with bark or perlite.",
+  feed:"Balanced liquid feed every 4 weeks in the growing season.",
+  humidity:"Likes humidity, copes with normal indoor air.",
+  watch:"Yellow leaves usually mean too much water. Curling or crispy edges mean too dry."},
+ flowering:{label:"Sun-loving flowering plant",minMoisture:20,maxMoisture:60,minLux:8000,
+  water:"Water deeply when the top few cm are dry, then let it dry again. Extra-dry spells help some of them flower.",
+  light:"Full sun, 6 or more hours. Flowers fade fast in shade.",
+  soil:"Well-draining soil with some sand or perlite.",
+  feed:"Low-nitrogen, high-potash flower fertiliser every 3 to 4 weeks while flowering.",
+  humidity:"Normal outdoor air.",
+  watch:"Lots of leaves and few flowers means too much water or nitrogen, or too little sun."},
+ fern:{label:"Fern",minMoisture:40,maxMoisture:80,minLux:500,
+  water:"Keep the soil evenly moist, never dry out and never soggy. Check every few days.",
+  light:"Bright indirect light. No direct sun.",
+  soil:"Moisture-holding, airy mix with peat or coco.",
+  feed:"Quarter-strength feed once a month in the growing season.",
+  humidity:"Loves humidity. Keep away from AC draughts.",
+  watch:"Crispy brown fronds mean dry air or dry soil."},
+ bamboo:{label:"Bamboo",minMoisture:40,maxMoisture:80,minLux:2000,
+  water:"Real bamboo likes steady moisture. Water when the top 2 to 3 cm are dry, more often in heat. Lucky bamboo (Dracaena sanderiana) lives in water: change it weekly and the soil sensor does not apply.",
+  light:"Bright light. Real bamboo takes sun, lucky bamboo wants indirect light.",
+  soil:"Rich, moisture-holding soil with good drainage.",
+  feed:"Balanced fertiliser every 4 to 6 weeks in the growing season.",
+  humidity:"Average to humid.",
+  watch:"Yellow leaves mean too much water, too much fertiliser or chlorine in tap water."},
+ herb:{label:"Herb",minMoisture:35,maxMoisture:75,minLux:6000,
+  water:"Keep the soil lightly moist. Water when the top 1 to 2 cm is dry, daily in hot weather for small pots.",
+  light:"Full sun, 6 or more hours.",
+  soil:"Light, fertile, well-draining mix.",
+  feed:"Light feed every 3 to 4 weeks. Pinch tips to keep it bushy.",
+  humidity:"Normal.",
+  watch:"Wilting in the afternoon sun means water. Yellow leaves mean too much water."},
+ orchid:{label:"Orchid",minMoisture:20,maxMoisture:60,minLux:1500,
+  water:"Water when the bark is nearly dry, about weekly. Let it drain fully. Orchids grow in bark, so a soil sensor reads low and is only a rough guide.",
+  light:"Bright indirect light. No hot direct sun.",
+  soil:"Orchid bark mix, never regular soil.",
+  feed:"Orchid fertiliser at quarter strength every 2 weeks while growing.",
+  humidity:"Likes humidity.",
+  watch:"Limp, wrinkled leaves mean thirst. Mushy roots mean overwatering."},
+ calathea:{label:"Calathea and prayer plant",minMoisture:40,maxMoisture:75,minLux:500,
+  water:"Keep the soil evenly moist. Use filtered or rain water if the leaf edges brown.",
+  light:"Medium indirect light. Direct sun bleaches the leaves.",
+  soil:"Rich, airy mix that holds some moisture.",
+  feed:"Quarter-strength feed once a month in the growing season.",
+  humidity:"Needs humid air.",
+  watch:"Curling leaves mean thirst or dry air. Brown edges mean salts or dry air."},
+ dracaena:{label:"Dracaena and yucca",minMoisture:20,maxMoisture:60,minLux:800,
+  water:"Water when the top 4 to 5 cm is dry. Does not like wet feet.",
+  light:"Medium to bright indirect light.",
+  soil:"Well-draining potting mix.",
+  feed:"Every 6 to 8 weeks in the growing season.",
+  humidity:"Normal. Fluoride in tap water can brown the tips.",
+  watch:"Brown tips mean dry air or fluoride. Soft stem means rot."},
+ generic:{label:"General houseplant",minMoisture:25,maxMoisture:70,minLux:1000,
+  water:"Water when the top 2 to 3 cm of soil is dry, until it drains. Check with your finger before watering.",
+  light:"Bright indirect light is a safe default.",
+  soil:"Standard well-draining potting mix.",
+  feed:"Balanced fertiliser every 4 to 6 weeks in the growing season.",
+  humidity:"Normal indoor air.",
+  watch:"Yellow leaves usually mean too much water. Dry crispy leaves mean too little. Pick the exact plant type for better advice."}
+};
+/* order matters: first match wins */
+const RULES=[
+ [/lucky bamboo|sanderiana|bambusa|bamboo/,"bamboo"],
+ [/zamioculcas|zz plant|sansevieria|snake plant|trifasciata/,"zz"],
+ [/cactus|cereus|opuntia|echinocactus|mammillaria|euphorbia|acanthocereus|carnegiea|ferocactus|prickly/,"cactus"],
+ [/aloe|echeveria|crassula|jade|haworthia|sedum|kalanchoe|succulent|sempervivum|portulaca|lithops/,"succulent"],
+ [/bougainvillea|hibiscus|plumeria|frangipani|jasmin|ixora|rosa |rose|gardenia|geranium|pelargonium|lantana|oleander|adenium|desert rose/,"flowering"],
+ [/ficus|rubber|banyan|fig/,"ficus"],
+ [/dypsis|areca|chrysalidocarpus|licuala|chamaedorea|rhapis|howea|kentia|livistona|veitchia|ravenea|phoenix|caryota|palm|cycas|sago/,"palm"],
+ [/phalaenopsis|dendrobium|orchid|cattleya|oncidium/,"orchid"],
+ [/calathea|maranta|ctenanthe|goeppertia|prayer plant/,"calathea"],
+ [/nephrolepis|fern|asplenium|platycerium|adiantum/,"fern"],
+ [/ocimum|basil|mentha|mint|rosemary|thyme|coriander|parsley|herb|lemongrass/,"herb"],
+ [/dracaena|cordyline|yucca|pleomele/,"dracaena"],
+ [/philodendron|monstera|pothos|epipremnum|scindapsus|anthurium|spathiphyllum|peace lily|alocasia|colocasia|syngonium|aglaonema|dieffenbachia|caladium|xanthosoma|heartleaf/,"aroid"]
+];
+const NOTES={
+ "ficus-microcarpa":"Takes pruning well and makes a great bonsai or hedge. Drops leaves if moved or overwatered.",
+ "bougainvillea":"Flowers best when it dries out a little between waterings and gets full sun. Very wet roots give leaves, not colour.",
+ "ficus-elastica":"Wipe the big leaves with a damp cloth. Turn the pot every few weeks so it grows straight.",
+ "philodendron":"Pinch the vine tips to make it bushier. All parts are toxic if chewed by pets.",
+ "dypsis-lutescens":"Areca palms hate being root-bound and dislike salts. Flush the pot with plenty of water now and then.",
+ "zamioculcas":"One of the hardest plants to kill. If unsure, do not water. Toxic if chewed.",
+ "licuala-grandis":"The pleated fans scorch in direct afternoon sun and tear in wind. Loves humidity and a sheltered spot.",
+ "acanthocereus":"Night-blooming cereus type with big white flowers. Gives long arching stems, so give it room to sprawl."
+};
+function careFor(p){
+  const text=((p.species||"")+" "+(p.name||"")+" "+(p.key||"")).toLowerCase().replace(/-/g," ");
+  let t=p.ctype&&TYPES[p.ctype]?p.ctype:null, known=!!t;
+  if(!t){for(const [re,k] of RULES){if(re.test(text)){t=k;known=true;break}}}
+  if(!t)t="generic";
+  return Object.assign({},TYPES[t],{type:t,known,note:NOTES[p.key]||""});
+}
+const limits=p=>{const c=careFor(p);return {minMoisture:p.minMoisture!=null?p.minMoisture:c.minMoisture,maxMoisture:p.maxMoisture!=null?p.maxMoisture:c.maxMoisture,minLux:p.minLux!=null?p.minLux:c.minLux}};
+const ROOM_SUGGEST=["Office","Living room","Bedroom","Kitchen","Ground floor","First floor","Second floor","Front terrace","Bedroom terrace","Garden"];
+const roomsInUse=()=>[...new Set(plants().map(p=>(p.room||"").trim()).filter(Boolean))];
+const roomOrder=r=>{const i=ROOM_SUGGEST.indexOf(r);return i<0?99:i};
+const NAMES=[...new Set([...PRESETS.filter(x=>x.key!=="other").map(x=>x.name),"Monstera deliciosa","Epipremnum aureum (pothos)","Sansevieria (snake plant)","Aloe vera","Echeveria","Crassula ovata (jade plant)","Chamaedorea (parlor palm)","Rhapis excelsa (lady palm)","Ficus benjamina","Ficus lyrata (fiddle-leaf fig)","Spathiphyllum (peace lily)","Calathea","Nephrolepis (Boston fern)","Phalaenopsis (orchid)","Dracaena","Hibiscus","Plumeria (frangipani)","Bambusa (bamboo)","Lucky bamboo","Basil","Mint","Rosemary","Opuntia (prickly pear)","Euphorbia"])].sort();
+
+/* ---------- storage ---------- */
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+          set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const settings=Object.assign({token:"",auth:null,haUrl:"",demo:null,identifyUrl:"",chatUrl:""},LS.get("ph.settings",{}));
+const saveSettings=()=>LS.set("ph.settings",settings);
+
+/* ---------- demo data ---------- */
+const DEMO_PLANTS=[
+ ["d1","Ficus microcarpa","ficus-microcarpa","Front terrace",{m:9,t:31,l:420,c:180,b:92}],
+ ["d2","Bougainvillea","bougainvillea","Front terrace",{m:34,t:33,l:21000,c:260,b:88}],
+ ["d3","Ficus elastica","ficus-elastica","Living room",{m:41,t:28,l:2600,c:310,b:76}],
+ ["d4","Philodendron (left)","philodendron","Office",{m:38,t:27,l:900,c:220,b:100}],
+ ["d5","Philodendron (right)","philodendron","Office",{m:27,t:27,l:850,c:190,b:64}],
+ ["d6","Areca palm (front)","dypsis-lutescens","Bedroom terrace",{m:44,t:30,l:6200,c:350,b:81}],
+ ["d7","Areca palm (back)","dypsis-lutescens","Bedroom terrace",{m:36,t:30,l:5400,c:330,b:79}],
+ ["d8","ZZ plant","zamioculcas","Living room",{m:14,t:28,l:340,c:120,b:95}],
+ ["d9","Licuala","licuala-ls","Bedroom terrace",{m:40,t:30,l:3100,c:280,b:90}],
+ ["d10","Cactus","acanthocereus","Front terrace",{m:12,t:34,l:15000,c:90,b:97}]
+].map(([id,name,key,room,r])=>{const p=presetOf(key==="licuala-ls"?"licuala-grandis":key);
+  return {id,name,species:p.name,key:key==="licuala-ls"?"licuala-grandis":key,room,photo:p.photo,minMoisture:p.minMoisture,minLux:p.minLux,sensor:"demo_"+id,
+          demo:{moisture:r.m,temperature:r.t,illuminance:r.l,conductivity:r.c,battery:r.b}}});
+
+/* ---------- state ---------- */
+const S={view:"home",sel:null,ha:"idle",sensors:{},msg:"",addSensor:null,identify:null,room:""};
+S.plants=LS.get("ph.plants",[]);
+const hasAuth=()=>!!(settings.token||settings.auth);
+const isDemo=()=>settings.demo===true||(settings.demo===null&&!hasAuth());
+const plants=()=>isDemo()?DEMO_PLANTS:S.plants;
+const savePlants=()=>{ if(!LS.set("ph.plants",S.plants)) flash("Storage is full: remove a photo or plant."); pushPlants() };
+function flash(m){S.msg=m;render();setTimeout(()=>{if(S.msg===m){S.msg="";render()}},5000)}
+
+/* ---------- readings & status ---------- */
+const daytime=()=>{const h=new Date().getHours();return h>=9&&h<=16};
+function readingsOf(p){
+  if(p.demo) return {moisture:p.demo.moisture,temperature:p.demo.temperature,illuminance:p.demo.illuminance,conductivity:p.demo.conductivity,battery:p.demo.battery,age:0};
+  const s=S.sensors[p.sensor]; if(!s) return null;
+  const num=k=>{const v=s[k];return v&&v.state!=="unavailable"&&v.state!=="unknown"&&!isNaN(+v.state)?+v.state:null};
+  const ages=Object.values(s).map(v=>(Date.now()-new Date(v.updated).getTime())/36e5);
+  return {moisture:num("moisture"),temperature:num("temperature"),illuminance:num("illuminance"),conductivity:num("conductivity"),battery:num("battery"),age:ages.length?Math.min(...ages):99};
+}
+function statusOf(p){
+  const r=readingsOf(p);
+  if(!r||r.moisture==null) return {lvl:"none",label:"No data",issues:[],r};
+  if(r.age>8) return {lvl:"none",label:"No signal",issues:["No signal for "+Math.round(r.age)+" h"],r};
+  const issues=[];let lvl="ok";const L=limits(p);
+  if(r.moisture<L.minMoisture){issues.push("Needs water");lvl="bad"}
+  if(r.moisture>L.maxMoisture){issues.push("Too wet");if(lvl==="ok")lvl="warn"}
+  if(r.illuminance!=null&&daytime()&&r.illuminance<L.minLux){issues.push("Too dark");if(lvl==="ok")lvl="warn"}
+  if(r.temperature!=null&&r.temperature>36){issues.push("Too hot");if(lvl==="ok")lvl="warn"}
+  if(r.temperature!=null&&r.temperature<10){issues.push("Too cold");if(lvl==="ok")lvl="warn"}
+  if(r.battery!=null&&r.battery<15){issues.push("Battery low");if(lvl==="ok")lvl="warn"}
+  return {lvl,label:lvl==="ok"?"Happy":issues[0],issues,r};
+}
+const rank={bad:0,warn:1,none:2,ok:3};
+
+
+/* ---------- Shared plant list stored in Home Assistant ---------- */
+const SYS_KEY="plant_hub_plants";let syncReady=false,syncT=null;
+function pullPlants(){
+  wsCall({type:"frontend/get_system_data",key:SYS_KEY},m=>{
+    const rv=m.success&&m.result?m.result.value:null;
+    if(Array.isArray(rv)){
+      if(JSON.stringify(rv)!==JSON.stringify(S.plants)&&!S._sv){S.plants=rv;LS.set("ph.plants",rv)}
+      syncReady=true;render();
+    }else{syncReady=true;if(S.plants.length)pushPlants()}
+  });
+}
+function pushPlants(){
+  if(!syncReady||isDemo())return;clearTimeout(syncT);
+  syncT=setTimeout(()=>{
+    const v=S.plants;if(JSON.stringify(v).length>3500000){flash("Too many photos to share. Remove a few plant photos.");return}
+    wsCall({type:"frontend/set_system_data",key:SYS_KEY,value:v},m=>{if(!m.success)flash("Could not share the plant list: "+((m.error&&m.error.message)||"this Home Assistant user must be an administrator"))});
+  },600);
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&syncReady&&!isDemo())pullPlants()});
+/* ---------- Home Assistant live link ---------- */
+let ws=null,wsId=0,retry=0,wsTimer=null;const cbs={};;var S_addr={};
+function wsCall(obj,cb){if(!ws||ws.readyState!==1)return false;const id=++wsId;if(cb)cbs[id]=cb;ws.send(JSON.stringify(Object.assign({id},obj)));return true}
+function haBase(){return location.origin}
+const CID=()=>location.origin+"/";
+function loginHA(){
+  const st=Math.random().toString(36).slice(2);try{sessionStorage.setItem("ph.state",st)}catch(e){}
+  location.href=location.origin+"/auth/authorize?client_id="+encodeURIComponent(CID())+"&redirect_uri="+encodeURIComponent(location.origin+location.pathname)+"&state="+st;
+}
+async function tokenCall(body){
+  const r=await fetch(location.origin+"/auth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(Object.assign({client_id:CID()},body))});
+  if(!r.ok)throw new Error("auth "+r.status);return r.json();
+}
+async function finishLogin(){
+  const q=new URLSearchParams(location.search),code=q.get("code");
+  if(!code)return;
+  history.replaceState(null,"",location.pathname);
+  try{
+    const j=await tokenCall({grant_type:"authorization_code",code});
+    settings.auth={access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in||1800)*1000};
+    settings.demo=false;saveSettings();
+  }catch(e){S.msg="Sign-in failed: "+e.message}
+}
+async function getToken(){
+  if(settings.auth){
+    if(settings.auth.exp-60000>Date.now())return settings.auth.access;
+    try{const j=await tokenCall({grant_type:"refresh_token",refresh_token:settings.auth.refresh});
+      settings.auth.access=j.access_token;settings.auth.exp=Date.now()+(j.expires_in||1800)*1000;saveSettings();return settings.auth.access}
+    catch(e){if(!settings.token){settings.auth=null;saveSettings();return null}}
+  }
+  return settings.token||null;
+}
+async function connectHA(){
+  if(isDemo()||!hasAuth()){S.ha="idle";return}
+  const tok=await getToken();
+  if(!tok){S.ha="badtoken";render();return}
+  S.tok=tok;
+  try{ if(ws){ws.onclose=null;ws.close()} }catch(e){}
+  S.ha="connecting";render();
+  let url;try{url=haBase().replace(/^http/,"ws")+"/api/websocket"}catch(e){S.ha="error";return}
+  try{ws=new WebSocket(url)}catch(e){S.ha="error";S.haErr=String(e);render();return}
+  ws.onmessage=ev=>{
+    const m=JSON.parse(ev.data);
+    if(m.type==="auth_required") ws.send(JSON.stringify({type:"auth",access_token:S.tok}));
+    else if(m.type==="auth_ok"){S.ha="online";retry=0;ws.send(JSON.stringify({id:++wsId,type:"get_states"}));S.statesId=wsId;loadAddrs();pullPlants();ws.send(JSON.stringify({id:++wsId,type:"subscribe_events",event_type:"state_changed"}));render()}
+    else if(m.type==="auth_invalid"){S.ha="badtoken";ws.onclose=null;render()}
+    else if(m.type==="result"&&cbs[m.id]){const f=cbs[m.id];delete cbs[m.id];f(m)}
+    else if(m.type==="result"&&m.id===S.statesId&&m.success){ingest(m.result);render()}
+    else if(m.type==="event"&&m.event&&m.event.data&&m.event.data.new_state){ingest([m.event.data.new_state]);render()}
+  };
+  ws.onclose=ev=>{if(S.ha==="badtoken")return;S.haErr="connection closed (code "+(ev&&ev.code)+")";S.ha="offline";render();clearTimeout(wsTimer);wsTimer=setTimeout(connectHA,Math.min(30000,2000*(++retry)))};
+  ws.onerror=()=>{S.haErr="could not open "+url};
+}
+function loadAddrs(){
+  let ents=null,devs=null;
+  const done=()=>{if(!ents||!devs)return;
+    const byDev={};devs.forEach(d=>{const c=(d.connections||[]).find(x=>x[0]==="bluetooth");if(c)byDev[d.id]=c[1]});
+    ents.forEach(e=>{const m=/^sensor\.(.+)_moisture$/.exec(e.entity_id);if(m&&e.device_id&&byDev[e.device_id])S_addr[m[1]]=byDev[e.device_id]});render()};
+  wsCall({type:"config/entity_registry/list"},m=>{ents=m.success?m.result:[];done()});
+  wsCall({type:"config/device_registry/list"},m=>{devs=m.success?m.result:[];done()});
+}
+function blink(key){
+  const addr=S_addr[key];
+  if(!addr){flash("Could not find this sensor's Bluetooth address.");return}
+  S.blink=key;render();
+  const ok=wsCall({type:"call_service",domain:"plant_blink",service:"blink",service_data:{address:addr}},m=>{
+    S.blink=null;
+    if(m.success)flash("Look for the flashing light on the sensor. It blinks for a few seconds.");
+    else flash((m.error&&m.error.code==="not_found")?"Blink is not installed on Home Assistant yet.":"Blink failed: "+((m.error&&m.error.message)||"unknown error"));
+  });
+  if(!ok){S.blink=null;flash("Not connected to Home Assistant.")}
+}
+function ingest(states){
+  for(const st of states){
+    const m=/^sensor\.(.+)_(moisture|temperature|illuminance|conductivity|battery)$/.exec(st.entity_id);
+    if(!m) continue;
+    (S.sensors[m[1]]=S.sensors[m[1]]||{})[m[2]]={state:st.state,updated:st.last_updated};
+  }
+}
+const freeSensors=()=>Object.keys(S.sensors).filter(k=>S.sensors[k].moisture&&!S.plants.some(p=>p.sensor===k));
+const prettySensor=k=>k.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+
+/* ---------- photos ---------- */
+function pickPhoto(cb,cam){
+  const f=document.getElementById(cam?"cam":"file");f.value="";
+  f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;
+    const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{
+      const max=720,sc=Math.min(1,max/Math.max(im.width,im.height));
+      const c=document.createElement("canvas");c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.82),file)};im.src=rd.result};rd.readAsDataURL(file)};
+  f.click();
+}
+const dataToBlob=d=>{const [h,b]=d.split(",");const bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:"image/jpeg"})};
+function normIdent(j){
+  const arr=Array.isArray(j)?j:(j&&j.results)||[];
+  return arr.map(x=>{
+    if(x.species&&typeof x.species==="object"){const sci=x.species.scientificNameWithoutAuthor||x.species.scientificName||"";const cn=(x.species.commonNames||[])[0];return {name:cn||sci,species:sci,score:x.score}}
+    return {name:x.name||x.species||"?",species:x.species||x.name||"",score:x.score};
+  }).slice(0,4);
+}
+async function wikiInfo(x){
+  const tries=[x.species,(x.species||"").split(" ")[0]].filter(Boolean);
+  for(const t of tries){
+    try{
+      const r=await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(t.replace(/ /g,"_")));
+      if(!r.ok)continue;const j=await r.json();
+      if(j.thumbnail&&j.thumbnail.source){x.thumb=j.thumbnail.source;x.desc=j.description||"";render();return}
+      if(j.description&&!x.desc){x.desc=j.description}
+    }catch(e){}
+  }
+  render();
+}
+async function identify(dataUrl){
+  if(!settings.identifyUrl){S.identify={err:"Plant identification is not connected yet. You can still pick the plant by name below."};render();return}
+  S.identify={busy:true};render();
+  try{
+    const r=await fetch(settings.identifyUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({image:dataUrl.split(",")[1]})});
+    if(!r.ok)throw new Error("service answered "+r.status);
+    const res=normIdent(await r.json());
+    S.identify=res.length?{results:res,photo:dataUrl}:{err:"No match. Try a clear photo of one leaf or flower, or pick the name below."};
+    if(res.length)res.forEach(wikiInfo);
+  }catch(e){S.identify={err:"Identification failed: "+e.message}}
+  render();
+}
+const identBox=ctx=>!S.identify?"":S.identify.busy?`<div class="msg">Identifying…</div>`:S.identify.err?`<div class="msg">${esc(S.identify.err)}</div>`:`<div class="msg" style="padding-bottom:14px">${S.identify.photo?`<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><img src="${S.identify.photo}" alt="" style="width:64px;height:64px;border-radius:12px;object-fit:cover"><span class="note" style="margin:0">Your photo. Pick the plant that looks like it:</span></div>`:"<b>Looks like:</b>"}${S.identify.results.map((x,i)=>`<button class="res" data-a="useid" data-ctx="${ctx}" data-i="${i}" style="display:flex;gap:12px;align-items:center">${x.thumb?`<img src="${esc(x.thumb)}" alt="" style="width:72px;height:72px;border-radius:12px;object-fit:cover;flex:none">`:`<div style="width:72px;height:72px;border-radius:12px;background:#243B2B;flex:none"></div>`}<span style="min-width:0"><b>${esc(x.name)}</b>${x.score!=null?" · "+Math.round(x.score*100)+"%":""}<small>${esc(x.species)}</small>${x.desc?`<small style="font-style:normal">${esc(x.desc)}</small>`:""}</span></button>`).join("")}<div class="attr">Reference pictures from Wikipedia.</div><div class="attr">Identification by Pl@ntNet. The image-based plant species identification service used, is based on the Pl@ntNet recognition API, regularly updated and accessible through the site https://my.plantnet.org/</div></div>`;
+
+/* ---------- views ---------- */
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ico={
+ gear:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+ plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+ back:'<svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="#0A84FF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2L2 10l8 8"/></svg>'
+};
+function photoBox(p,cls,style){
+  const src=p.photo; const ini=esc((p.name||"?").trim().charAt(0).toUpperCase());
+  return `<div class="ph ${cls||""}" style="${style||""}">${src?`<img src="${esc(src)}" alt="" onerror="this.remove()">`:""}<span>${ini}</span></div>`;
+}
+const fmt=(v,u)=>v==null?"–":(Math.round(v*10)/10)+u;
+
+function roomChips(list){
+  const rooms=roomsInUse().sort((a,b)=>roomOrder(a)-roomOrder(b)||a.localeCompare(b));
+  if(rooms.length<2&&!list.some(x=>!x.p.room))return "";
+  const st=r=>{const g=list.filter(x=>(x.p.room||"")===r);return g.some(x=>x.s.lvl==="bad")?"":g.some(x=>x.s.lvl==="warn")?"warn":null};
+  const chip=(r,label,n,dot)=>`<button class="rm ${S.room===r?"on":""}" data-a="room" data-v="${esc(r)}">${esc(label)}<b>${n}</b>${dot!=null?`<i class="${dot}"></i>`:""}</button>`;
+  let h=`<div class="rooms">`+chip("","All",list.length,null);
+  for(const r of rooms){h+=chip(r,r,list.filter(x=>x.p.room===r).length,st(r))}
+  if(list.some(x=>!x.p.room))h+=chip("__none","No room",list.filter(x=>!x.p.room).length,null);
+  return h+`</div>`;
+}
+function plantCard(p,s){
+  const r=s.r||{};
+  const chips=s.issues.length?s.issues.map(i=>`<span class="chip ${s.lvl}">${esc(i)}</span>`).join(""):(s.lvl==="ok"?`<span class="chip ok">Happy</span>`:`<span class="chip">${esc(s.label)}</span>`);
+  return `<button class="card" data-a="open" data-id="${esc(p.id)}">${photoBox(p)}<div class="b"><div class="nm">${esc(p.name)}</div><div class="sp">${esc(p.species||"")}</div><div class="chips">${chips}</div><div class="rd">💧 ${fmt(r.moisture,"%")} &nbsp; ☀️ ${r.illuminance==null?"–":Math.round(r.illuminance)+" lx"} &nbsp; 🌡 ${fmt(r.temperature,"°")}</div></div></button>`;
+}
+function vHome(){
+  const all=plants().map(p=>({p,s:statusOf(p)})).sort((a,b)=>rank[a.s.lvl]-rank[b.s.lvl]||a.p.name.localeCompare(b.p.name));
+  const chipsRow=roomChips(all);
+  if(S.room&&S.room!=="__none"&&!all.some(x=>x.p.room===S.room))S.room="";
+  const list=S.room==="__none"?all.filter(x=>!x.p.room):S.room?all.filter(x=>x.p.room===S.room):all;
+  const bad=list.filter(x=>x.s.lvl==="bad"||x.s.lvl==="warn");
+  let banner="";
+  if(list.length){
+    if(bad.length){const f=bad[0];banner=`<div class="banner ${f.s.lvl}">${photoBox(f.p,"","width:60px;height:60px;border-radius:16px")}<div><div class="t">${bad.length} ${bad.length===1?"PLANT NEEDS":"PLANTS NEED"} ATTENTION</div><div class="n">${esc(f.p.name)}</div><div class="d">${esc(f.s.issues.join(" · "))}</div></div></div>`}
+    else banner=`<div class="banner ok"><div><div class="t">ALL GOOD</div><div class="n">${list.length} ${list.length===1?"plant is":"plants are"} happy</div></div></div>`;
+  }
+  let body="";
+  if(S.room||!roomsInUse().length){body=`<div class="grid">${list.map(({p,s})=>plantCard(p,s)).join("")}</div>`}
+  else{
+    const rooms=[...new Set(list.map(x=>x.p.room||""))].sort((a,b)=>(a===""?1:0)-(b===""?1:0)||roomOrder(a)-roomOrder(b)||a.localeCompare(b));
+    body=rooms.map(r=>`<div class="rh">${esc(r||"No room")}</div><div class="grid">${list.filter(x=>(x.p.room||"")===r).map(({p,s})=>plantCard(p,s)).join("")}</div>`).join("");
+  }
+  const empty=!list.length?`<div class="empty"><b style="color:#fff;font-size:18px">No plants yet</b><br>${S.ha==="online"?(freeSensors().length?"Tap + to add a plant to one of your "+freeSensors().length+" sensors.":"Home Assistant is connected but no plant sensor was found yet."):"Tap the gear and sign in with Home Assistant, or switch on Demo mode to look around."}<br><br>${!isDemo()&&!hasAuth()?`<button class="btn" data-a="login" style="max-width:320px;margin:0 auto">Sign in with Home Assistant</button>`:""}</div>`:"";
+  return `<div class="top"><h1>Plants</h1><button class="icbtn" data-a="settings" aria-label="Settings">${ico.gear}</button></div>
+   <div class="sub">${statusPill()}</div>${chipsRow}${banner}${body}${empty}
+   ${isDemo()?"":`<button class="fab" data-a="add" aria-label="Add plant">${ico.plus}</button>`}`;
+}
+function statusPill(){
+  if(isDemo()) return `<span class="pill"><i class="dot warn"></i>Demo data</span>`;
+  const m={online:["ok","Live from Home Assistant"],connecting:["warn","Connecting…"],offline:["bad","Offline, retrying"+(S.haErr?": "+S.haErr:"")],badtoken:["bad","Token not accepted"],error:["bad","Cannot connect"],idle:["","Not connected"]}[S.ha]||["","…"];
+  return `<span class="pill"><i class="dot ${m[0]}"></i>${m[1]}</span>`;
+}
+function gauge(label,val,unit,max,mark,lvl){
+  const w=val==null?0:Math.max(0,Math.min(100,val/max*100));
+  return `<div class="gauge"><div class="h"><b>${label}</b><span>${val==null?"–":Math.round(val*10)/10+unit}</span></div><div class="bar"><i class="${lvl||""}" style="width:${w}%"></i>${mark!=null?`<u style="left:${Math.min(100,mark/max*100)}%"></u>`:""}</div></div>`;
+}
+const roomQuick=(cur,ctx)=>`<div class="qc">${[...new Set([...ROOM_SUGGEST,...roomsInUse()])].map(r=>`<button class="${r===cur?"on":""}" data-a="setroom" data-ctx="${ctx}" data-v="${esc(r)}">${esc(r)}</button>`).join("")}</div>`;
+const typeSelect=(cur,attr)=>`<select ${attr}>${Object.keys(TYPES).map(k=>`<option value="${k}" ${k===cur?"selected":""}>${esc(TYPES[k].label)}</option>`).join("")}</select>`;
+function careCard(p){
+  const c=careFor(p);
+  return `<div class="sect care"><div style="font-weight:700;font-size:18px">Care guide</div><div class="note" style="margin:2px 0 0">${esc(c.label)}${c.known?"":" (not sure of the exact type, using general advice)"}</div>
+   <dl style="margin:0"><dt>Water</dt><dd>${esc(c.water)}</dd><dt>Light</dt><dd>${esc(c.light)}</dd><dt>Soil</dt><dd>${esc(c.soil)}</dd><dt>Feeding</dt><dd>${esc(c.feed)}</dd><dt>Humidity</dt><dd>${esc(c.humidity)}</dd><dt>Watch for</dt><dd>${esc(c.watch)}</dd>${c.note?`<dt>This plant</dt><dd>${esc(c.note)}</dd>`:""}</dl></div>`;
+}
+function todoFor(p,s){
+  const c=careFor(p),out=[];
+  if(s.issues.includes("Needs water"))out.push("<b>Water now.</b> "+esc(c.water.split(". ")[0].replace(/\.$/,""))+".");
+  if(s.issues.includes("Too wet"))out.push("<b>Too wet.</b> Hold off watering, make sure the pot drains, and let the soil dry out.");
+  if(s.issues.includes("Too dark"))out.push("<b>Needs more light.</b> "+esc(c.light.split(". ")[0].replace(/\.$/,""))+".");
+  if(s.issues.includes("Too hot"))out.push("<b>Too hot.</b> Move it out of direct sun or into shade, and check the soil more often.");
+  if(s.issues.includes("Too cold"))out.push("<b>Too cold.</b> Move it somewhere warmer, away from AC and draughts.");
+  if(s.issues.includes("Battery low"))out.push("<b>Sensor battery low.</b> Swap the CR2032 coin cell.");
+  return out.length?`<div class="todo">${out.join("<br>")}</div>`:"";
+}
+function vDetail(){
+  const p=plants().find(x=>x.id===S.sel); if(!p){S.view="home";return vHome()}
+  const s=statusOf(p),r=s.r||{},L=limits(p);
+  const mLvl=r.moisture!=null&&r.moisture<L.minMoisture?"bad":r.moisture!=null&&r.moisture>L.maxMoisture?"warn":"";
+  const lLvl=r.illuminance!=null&&r.illuminance<L.minLux?"warn":"";
+  return `<button class="back" data-a="home">${ico.back} Plants</button>
+   ${photoBox(p,"hero")}
+   <div style="padding:0 4px"><h1 style="font-size:30px;margin:0;letter-spacing:-.6px">${esc(p.name)}</h1><div class="sub" style="margin:2px 0 8px;font-style:italic">${esc(p.species||"")}${p.room?" · "+esc(p.room):""}</div>
+   <span class="pill"><i class="dot ${s.lvl==="none"?"":s.lvl}"></i>${esc(s.lvl==="ok"?"Happy":s.issues.join(" · ")||s.label)}</span></div>
+   ${todoFor(p,s)}
+   <div class="sect" style="margin-top:14px">
+     ${gauge("Moisture",r.moisture,"%",100,L.minMoisture,mLvl)}
+     ${gauge("Light",r.illuminance,r.illuminance>=1000?" lx":" lx",Math.max(20000,L.minLux*2),L.minLux,lLvl)}
+     ${gauge("Temperature",r.temperature,"°C",50,null,r.temperature>36?"warn":"")}
+     ${gauge("Fertility",r.conductivity,"µS/cm",1000,null,"")}
+     ${gauge("Sensor battery",r.battery,"%",100,15,r.battery!=null&&r.battery<15?"warn":"")}
+     <div class="note">The white mark is the level below which the plant gets flagged.</div>
+   </div>
+   <button class="btn" data-a="chat" data-id="${esc(p.id)}">Ask Sprout about this plant</button>
+   ${careCard(p)}
+   <div class="row"><button class="btn alt" data-a="photo" data-id="${esc(p.id)}">Change photo</button><button class="btn alt" data-a="ident" data-id="${esc(p.id)}">What plant is this?</button></div>
+   <div class="row"><button class="btn alt" data-a="photocam" data-id="${esc(p.id)}">Take new photo</button><button class="btn alt" data-a="identcam" data-id="${esc(p.id)}">Scan with camera</button></div>
+   ${identBox("detail")}
+   ${isDemo()?"":`<div class="sect" style="margin-top:12px"><label class="f" style="margin-top:0">Name</label><input data-f="name" data-id="${esc(p.id)}" value="${esc(p.name)}">
+     <label class="f">Species</label><input data-f="species" data-id="${esc(p.id)}" list="names" value="${esc(p.species||"")}">
+     <label class="f">Plant type (sets the care advice)</label>${typeSelect(careFor(p).type,`data-f="ctype" data-id="${esc(p.id)}"`)}
+     <label class="f">Room</label><input data-f="room" data-id="${esc(p.id)}" value="${esc(p.room||"")}">${roomQuick(p.room,"detail")}
+     <label class="f">Flag "needs water" below: <b id="vm">${L.minMoisture}</b>%</label><input type="range" min="0" max="80" value="${L.minMoisture}" data-f="minMoisture" data-id="${esc(p.id)}">
+     <label class="f">Flag "too dark" below: <b id="vl">${L.minLux}</b> lx (daytime only)</label><input type="range" min="0" max="20000" step="100" value="${L.minLux}" data-f="minLux" data-id="${esc(p.id)}">
+     <button class="btn alt" data-a="resetlim" data-id="${esc(p.id)}">Reset limits to this plant type</button>
+     <div class="note">Sensor: ${esc(p.sensor)}</div><button class="btn alt" data-a="blink" data-key="${esc(p.sensor)}">${S.blink===p.sensor?"Connecting to sensor…":"Make this sensor blink"}</button>
+     <button class="btn red" data-a="del" data-id="${esc(p.id)}">Remove plant</button></div>`}
+   <datalist id="names">${NAMES.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`;
+}
+function vAdd(){
+  const fs=freeSensors();
+  const a=S.addSensor||{};
+  if(!fs.length) return `<button class="back" data-a="home">${ico.back} Plants</button><div class="top"><h1>Add plant</h1></div><div class="empty">No unassigned plant sensors found.<br>Put the sensor in the soil, wait a minute, and it appears here once Home Assistant has it and it has reported moisture.</div>${phoneBox()}`;
+  const sel=a.sensor||fs[0];
+  const tmp={species:a.species,name:a.name,key:a.key,ctype:a.ctype};
+  const has=!!(a.species||a.key||a.ctype);
+  const c=careFor(tmp);
+  const pr=a.key?presetOf(a.key):null;
+  const photo=a.photo||(pr&&pr.photo)||"";
+  return `<button class="back" data-a="home">${ico.back} Plants</button><div class="top"><h1>Add plant</h1></div>
+   <div class="sect">
+   <label class="f" style="margin-top:0">1. Which sensor?</label><select data-g="sensor">${fs.map(k=>`<option value="${esc(k)}" ${k===sel?"selected":""}>${esc(prettySensor(k))} · moisture ${esc(S.sensors[k].moisture.state)}%</option>`).join("")}</select>
+   <button class="btn alt" data-a="blink" data-key="${esc(sel)}">${S.blink===sel?"Connecting to sensor…":"Make this sensor blink"}</button>
+   <div class="note" style="margin-top:4px">Not sure which sensor this is? Tap it and look for the flashing light.</div>
+   <label class="f">2. Photo of the plant</label>
+   <div class="row" style="align-items:center">${photoBox({name:a.name||a.species||"?",photo},"","width:84px;height:84px;border-radius:18px;flex:none")}<div><button class="btn alt" style="margin-top:0" data-a="addcam">Take photo</button><button class="btn alt" data-a="addphoto">Choose from library</button>${a.photo?`<button class="btn" data-a="addident">Identify this plant</button>`:""}</div></div>
+   ${identBox("add")}
+   <label class="f">3. What plant is it?</label><input data-g="species" list="names" placeholder="Type a name, e.g. Monstera" value="${esc(a.species||"")}">
+   ${has?`<label class="f">Plant type (sets the care advice)</label>${typeSelect(c.type,'data-g="ctype"')}`:""}
+   <label class="f">4. Name (optional)</label><input data-g="name" placeholder="${esc(a.species||"e.g. Office palm")}" value="${esc(a.name||"")}">
+   <label class="f">5. Where is it?</label><input data-g="room" placeholder="Room or area" value="${esc(a.room||"")}">${roomQuick(a.room,"add")}
+   </div>
+   ${has?`<div class="sect care"><div style="font-weight:700;font-size:18px">What it needs</div><div class="note" style="margin:2px 0 0">${esc(c.label)}${c.known?"":" (not sure of the exact type, using general advice)"}</div><dl style="margin:0"><dt>Water</dt><dd>${esc(c.water)}</dd><dt>Light</dt><dd>${esc(c.light)}</dd><dt>Soil</dt><dd>${esc(c.soil)}</dd><dt>Feeding</dt><dd>${esc(c.feed)}</dd><dt>Watch for</dt><dd>${esc(c.watch)}</dd></dl><div class="note">Alerts will use: needs water below ${c.minMoisture}%, too dark below ${c.minLux} lx.</div></div>`:""}
+   <datalist id="names">${NAMES.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
+   <button class="btn" data-a="save">Add plant</button>${phoneBox()}`;
+}
+function vSettings(){
+  return `<button class="back" data-a="home">${ico.back} Plants</button><div class="top"><h1>Settings</h1></div>
+  <div class="sect"><div style="font-weight:600;margin-bottom:4px">Home Assistant</div>${statusPill()}
+   <button class="btn" data-a="login">${settings.auth?"Sign in again":"Sign in with Home Assistant"}</button>
+   <div class="note">Use your normal Home Assistant login. Nothing to copy or paste.</div>
+   <button class="btn red" data-a="reset">Reset sign-in on this device</button>
+   <details style="margin-top:10px"><summary class="note" style="cursor:pointer">Advanced: use an access token instead</summary>
+   <label class="f">Long-lived access token</label><input data-s="token" type="password" autocomplete="off" placeholder="Paste token" value="${esc(settings.token)}">
+   <button class="btn alt" data-a="connect">Save and connect</button></details></div>
+  <div class="sect"><div style="font-weight:600;margin-bottom:4px">Demo mode</div><div class="note" style="margin-top:0">Shows ten example plants with made-up readings.</div>
+   <button class="btn alt" data-a="demo">${isDemo()?"Switch demo off":"Switch demo on"}</button></div>
+  <div class="sect"><div style="font-weight:600;margin-bottom:4px">Plant identification</div>
+   <label class="f" style="margin-top:8px">Plant Doctor AI address (optional)</label><input data-s="chatUrl" placeholder="Not connected yet" value="${esc(settings.chatUrl)}">
+   <label class="f" style="margin-top:8px">Pl@ntNet proxy address (optional)</label><input data-s="identifyUrl" placeholder="Not connected yet" value="${esc(settings.identifyUrl)}">
+   <div class="note">Receives the photo as JSON ({image: base64}) and answers with Pl@ntNet results or a list of names. Without it you can still add plants by typing the name.</div></div>`;
+}
+
+/* ---------- Plant Doctor chat ---------- */
+const SPROUT=(sz,mood)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 100 100" aria-hidden="true" style="flex:none"><path d="M50 40C50 26 42 18 28 17C28 31 36 39 50 40Z" fill="#30D158"/><path d="M50 40C50 24 60 14 76 14C76 30 66 39 50 40Z" fill="#5BE37D"/><path d="M50 42V30" stroke="#1F9E3F" stroke-width="4" stroke-linecap="round"/><path d="M24 52H76L70 90Q69 94 65 94H35Q31 94 30 90Z" fill="#C97B4A"/><rect x="20" y="46" width="60" height="12" rx="6" fill="#DB8F5C"/><circle cx="39" cy="70" r="4.5" fill="#2B1A10"/><circle cx="61" cy="70" r="4.5" fill="#2B1A10"/><circle cx="40.5" cy="68.5" r="1.4" fill="#fff"/><circle cx="62.5" cy="68.5" r="1.4" fill="#fff"/><circle cx="31" cy="77" r="4" fill="#F4A08A" opacity=".7"/><circle cx="69" cy="77" r="4" fill="#F4A08A" opacity=".7"/>${mood==="think"?'<circle cx="50" cy="80" r="3" fill="#2B1A10"/>':'<path d="M43 78Q50 85 57 78" stroke="#2B1A10" stroke-width="3" fill="none" stroke-linecap="round"/>'}</svg>`;
+
+const CH={get:k=>LS.get("ph.chat",{})[k]||[],set:(k,v)=>{const a=LS.get("ph.chat",{});a[k]=v.slice(-40);LS.set("ph.chat",a)}};
+function plantFacts(p){
+  const s=statusOf(p),r=s.r||{},L=limits(p),c=careFor(p);
+  return {name:p.name,species:p.species||"",room:p.room||"",type:c.label,status:s.lvl==="ok"?"happy":s.issues.join(", "),
+    readings:{moisture_pct:r.moisture,light_lux:r.illuminance,temperature_c:r.temperature,fertility_uscm:r.conductivity,battery_pct:r.battery},
+    limits:{needs_water_below:L.minMoisture,too_wet_above:L.maxMoisture,too_dark_below_lux:L.minLux},care:{water:c.water,light:c.light,soil:c.soil,feed:c.feed}};
+}
+function offlineReply(p,q){
+  if(!p) return "Pick a plant first, then I can read its sensor.";
+  const s=statusOf(p),r=s.r||{},c=careFor(p);
+  let t=s.lvl==="none"?"I have no fresh sensor data for "+p.name+". ":s.lvl==="ok"?p.name+" looks fine on the sensor. ":p.name+": "+s.issues.join(", ")+". ";
+  if(r.moisture!=null&&r.moisture<limits(p).minMoisture) t+="Water: "+c.water+" ";
+  else if(r.moisture!=null&&r.moisture>limits(p).maxMoisture) t+="The soil is wetter than this plant likes. Hold off watering and check the pot drains. ";
+  if(r.illuminance!=null&&daytime()&&r.illuminance<limits(p).minLux) t+="Light: "+c.light+" ";
+  return t+"(Basic answer from the sensor. The AI doctor that reads photos and history is not connected yet.)";
+}
+async function chatSend(){
+  const p=plants().find(x=>x.id===S.sel),key=p?p.id:"all";
+  const text=(S.draft||"").trim(),img=S.chatImg||"";
+  if(!text&&!img||S.chatBusy)return;
+  const msgs=CH.get(key);msgs.push({r:"u",t:text||"(photo)",img:img?1:0});
+  S.draft="";S.chatImg="";S.chatBusy=true;CH.set(key,msgs);render();scrollTo(0,document.body.scrollHeight);
+  let reply="";
+  try{
+    if(!settings.chatUrl){reply=offlineReply(p,text)}
+    else{
+      const body={messages:msgs.map(m=>({role:m.r==="u"?"user":"assistant",content:m.t})),
+        plants:p?[plantFacts(p)]:plants().map(plantFacts),image:img?img.split(",")[1]:null};
+      const r=await fetch(settings.chatUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      const j=await r.json();reply=j.reply||j.text||j.answer||"";
+      if(!reply)throw new Error("empty answer");
+    }
+  }catch(e){reply="I could not reach the plant doctor ("+(e.message||e)+"). "+offlineReply(p,text)}
+  const m2=CH.get(key);m2.push({r:"a",t:reply});CH.set(key,m2);S.chatBusy=false;render();scrollTo(0,document.body.scrollHeight);
+}
+function vChat(){
+  const p=plants().find(x=>x.id===S.sel),key=p?p.id:"all",msgs=CH.get(key);
+  const hint=p?"Ask about "+p.name:"Ask about your plants";
+  return `<button class="back" data-a="${p?"open":"home"}" data-id="${p?esc(p.id):""}">${ico.back} ${p?esc(p.name):"Plants"}</button>
+  <div style="display:flex;align-items:center;gap:10px;margin:0 4px 2px">${SPROUT(56,S.chatBusy?"think":"")}<h1 style="font-size:28px;margin:0;letter-spacing:-.5px">Sprout</h1></div>
+  <div class="sub" style="margin-bottom:10px">${settings.chatUrl?"Connected. It sees this plant's sensor data and your photo.":"Not connected to the AI yet. Answers are basic, from the sensor only."}</div>
+  <div class="chat">${msgs.length?msgs.map(m=>m.r==="a"?`<div class="arow">${SPROUT(30)}<div class="bub a">${esc(m.t)}</div></div>`:`<div class="bub u">${m.img?'<div class="ph1">Photo sent</div>':""}${esc(m.t)}</div>`).join(""):`<div class="note" style="margin:8px 4px">Hi, I am Sprout. Try: "Why are the leaves yellow?" or "Is it getting enough light?" You can attach a photo.</div>`}${S.chatBusy?`<div class="arow">${SPROUT(30,"think")}<div class="bub a">Thinking…</div></div>`:""}</div>
+  <div class="composer">${S.chatImg?`<div class="note" style="margin:0 0 6px">Photo attached. <button class="lnk" data-a="chatnoimg">Remove</button></div>`:""}
+   <textarea data-c="draft" rows="2" placeholder="${esc(hint)}">${esc(S.draft||"")}</textarea>
+   <div class="row" style="margin-top:6px"><button class="btn alt" data-a="chatcam" style="margin-top:0">Take photo</button><button class="btn alt" data-a="chatpic" style="margin-top:0">Choose photo</button><button class="btn" data-a="chatsend" style="margin-top:0">Send</button></div></div>`;
+}
+
+/* ---------- Phone as Bluetooth reader (Android Chrome) ---------- */
+const MF={svc:"00001204-0000-1035-6875-776c65652105",mode:"00001a00-0000-1035-6875-776c65652105",data:"00001a01-0000-1035-6875-776c65652105",fw:"00001a02-0000-1035-6875-776c65652105"};
+const BTFILT={filters:[{namePrefix:"Flower"},{namePrefix:"Plant"}],optionalServices:[MF.svc]};
+function btProblem(){
+  if(navigator.bluetooth) return "";
+  if(!window.isSecureContext) return "secure";
+  return "nobt";
+}
+function hash8(str){let h=2166136261;for(const c of str){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return (h>>>0).toString(16).padStart(8,"0")}
+async function postState(ent,state,attrs){
+  const tok=await getToken();if(!tok)throw new Error("not signed in to Home Assistant");
+  const r=await fetch(haBase()+"/api/states/"+ent,{method:"POST",headers:{"Authorization":"Bearer "+tok,"Content-Type":"application/json"},body:JSON.stringify({state:String(state),attributes:attrs})});
+  if(!r.ok)throw new Error("Home Assistant said HTTP "+r.status);
+}
+async function phoneScan(){
+  const pr=btProblem();
+  if(pr){S.btmsg=pr==="secure"?"secure":"This browser cannot use Bluetooth. Use Chrome on an Android phone.";render();return}
+  let dev;
+  try{dev=await navigator.bluetooth.requestDevice(BTFILT)}
+  catch(e){S.btmsg=/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e);render();return}
+  S.btmsg="Reading the sensor. Keep the phone next to it…";render();
+  try{
+    const g=await dev.gatt.connect();
+    const sv=await g.getPrimaryService(MF.svc);
+    const mc=await sv.getCharacteristic(MF.mode);await mc.writeValue(new Uint8Array([0xA0,0x1F]));
+    const d=(await (await sv.getCharacteristic(MF.data)).readValue());
+    let bat=null;try{bat=(await (await sv.getCharacteristic(MF.fw)).readValue()).getUint8(0)}catch(e){}
+    try{g.disconnect()}catch(e){}
+    const v={temperature:d.getInt16(0,true)/10,illuminance:d.getUint32(3,true),moisture:d.getUint8(7),conductivity:d.getUint16(8,true)};
+    if(bat!=null)v.battery=bat;
+    const id="phone_"+hash8(dev.id||dev.name||"x"),short=id.slice(-4).toUpperCase();
+    const U={moisture:["%","moisture"],temperature:["°C","temperature"],illuminance:["lx","illuminance"],conductivity:["µS/cm",null],battery:["%","battery"]};
+    for(const k of Object.keys(v)){await postState("sensor."+id+"_"+k,v[k],{unit_of_measurement:U[k][0],device_class:U[k][1]||undefined,friendly_name:"Plant Sensor "+short+" "+k,source:"Plant Hub phone Bluetooth"})}
+    S.btmsg="Done. Moisture "+v.moisture+"%, light "+v.illuminance+" lx, "+v.temperature+"°C. It is in the sensor list now.";
+  }catch(e){S.btmsg="Could not read the sensor: "+(e.message||e)+". Hold the phone right next to it and try again."}
+  render();
+}
+async function phoneBlink(){
+  const pr=btProblem();if(pr){S.btmsg=pr==="secure"?"secure":"This browser cannot use Bluetooth.";render();return}
+  try{const dev=await navigator.bluetooth.requestDevice(BTFILT);const g=await dev.gatt.connect();
+    const mc=await (await g.getPrimaryService(MF.svc)).getCharacteristic(MF.mode);await mc.writeValue(new Uint8Array([0xFD,0xFF]));
+    try{g.disconnect()}catch(e){}flash("Look for the flashing light on the sensor.")}
+  catch(e){flash("Blink failed: "+(e.message||e))}
+}
+function phoneBox(){
+  const pr=btProblem();let m=S.btmsg||"";
+  const sec=`<div class="note" style="color:#FFE066">Chrome blocks Bluetooth on plain http pages. One time only: in Chrome on this phone open <b>chrome://flags/#unsafely-treat-insecure-origin-as-secure</b>, type <b>${esc(location.origin)}</b> in the box, set it to <b>Enabled</b>, tap <b>Relaunch</b>, then open Plant Hub again.</div>`;
+  return `<div class="sect" style="margin-top:12px"><div style="font-weight:700;font-size:18px">Read a sensor with this phone</div>
+   <div class="note" style="margin:2px 0 8px">Use your phone's Bluetooth when no board or Hero Mini is near the sensor. Android Chrome only. It reads once, each time you tap.</div>
+   ${(pr==="secure"||m==="secure")?sec:""}${pr==="nobt"?`<div class="note">This browser has no Bluetooth. Open Plant Hub in Chrome on Android.</div>`:""}
+   <button class="btn" data-a="phonescan">Find sensor with this phone</button>${m&&m!=="secure"?`<div class="note" style="margin-top:8px">${esc(m)}</div>`:""}</div>`;
+}
+function render(){
+  const app=document.getElementById("app");
+  const keep=document.activeElement&&document.activeElement.dataset&&(document.activeElement.dataset.f||document.activeElement.dataset.s||document.activeElement.dataset.g);
+  if(keep&&document.activeElement.tagName==="INPUT"&&document.activeElement.type!=="range") return;
+  const v={home:vHome,detail:vDetail,add:vAdd,settings:vSettings,chat:vChat}[S.view]();
+  app.innerHTML=v+(S.msg?`<div class="msg" style="position:fixed;left:16px;right:16px;bottom:90px;max-width:600px;margin:auto;background:#3A3A3C">${esc(S.msg)}</div>`:"");
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-a]");if(!t)return;const a=t.dataset.a,id=t.dataset.id;
+  if(a==="open"){S.sel=id;S.view="detail";S.identify=null;scrollTo(0,0)}
+  else if(a==="home"){S.view="home";S.identify=null}
+  else if(a==="settings"){S.view="settings"}
+  else if(a==="add"){S.addSensor=null;S.view="add"}
+  else if(a==="demo"){settings.demo=!isDemo();saveSettings();if(!isDemo())connectHA();S.view="home"}
+  else if(a==="blink"){if(String(t.dataset.key).startsWith("phone_")){phoneBlink();return}blink(t.dataset.key);return}
+  else if(a==="phonescan"){phoneScan();return}
+  else if(a==="chat"){S.sel=id||null;S.view="chat";scrollTo(0,0)}
+  else if(a==="chatcam"){pickPhoto(d=>{S.chatImg=d;render()},true);return}
+  else if(a==="chatpic"){pickPhoto(d=>{S.chatImg=d;render()});return}
+  else if(a==="chatnoimg"){S.chatImg=""}
+  else if(a==="chatsend"){chatSend();return}
+  else if(a==="login"){loginHA();return}
+  else if(a==="reset"){settings.token="";settings.auth=null;settings.haUrl="";saveSettings();try{ws&&ws.close()}catch(e){}S.ha="idle";flash("Signed out. Tap Sign in with Home Assistant.")}
+  else if(a==="connect"){saveSettings();S.view="home";connectHA()}
+  else if(a==="addcam"){pickPhoto(d=>{S.addSensor=Object.assign(S.addSensor||{},{photo:d});render()},true);return}
+  else if(a==="addphoto"){pickPhoto(d=>{S.addSensor=Object.assign(S.addSensor||{},{photo:d});render()});return}
+  else if(a==="photo"){pickPhoto(d=>{const p=plants().find(x=>x.id===id);if(p&&!p.demo){p.photo=d;savePlants()}else if(p){p.photo=d}render()});return}
+  else if(a==="photocam"){pickPhoto(d=>{const p=plants().find(x=>x.id===id);if(p){p.photo=d;if(!p.demo)savePlants()}render()},true);return}
+  else if(a==="identcam"){pickPhoto(d=>identify(d),true);return}
+  else if(a==="ident"){pickPhoto(d=>identify(d));return}
+  else if(a==="addident"){identify(S.addSensor&&S.addSensor.photo);return}
+  else if(a==="room"){S.room=t.dataset.v}
+  else if(a==="setroom"){const v=t.dataset.v;if(t.dataset.ctx==="add"){S.addSensor=Object.assign(S.addSensor||{},{room:v})}else{const p=S.plants.find(q=>q.id===S.sel);if(p){p.room=v;savePlants()}}}
+  else if(a==="resetlim"){const p=S.plants.find(q=>q.id===id);if(p){const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;savePlants();flash("Limits reset for "+c.label)}}
+  else if(a==="useid"){const x=(S.identify.results||[])[+t.dataset.i];
+    if(x&&t.dataset.ctx==="add"){S.addSensor=Object.assign(S.addSensor||{},{species:x.species||x.name});delete S.addSensor.ctype;delete S.addSensor.key;if(!S.addSensor.name)S.addSensor.name=x.name;S.identify=null}
+    else if(x){const p=S.plants.find(q=>q.id===S.sel);if(p){p.species=x.species||x.name;delete p.ctype;delete p.key;if(/^(Plant|New plant|Other)/.test(p.name))p.name=x.name||p.name;const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;savePlants();S.identify=null;flash("Care advice and limits updated for "+c.label)}}}
+  else if(a==="del"){if(confirm("Remove this plant from the app? The sensor stays in Home Assistant.")){S.plants=S.plants.filter(p=>p.id!==id);savePlants();S.view="home"}}
+  else if(a==="save"){
+    const ad=S.addSensor||{},fs=freeSensors(),sensor=ad.sensor||fs[0];
+    if(!sensor){return}
+    const pre=PRESETS.find(x=>x.name.toLowerCase()===(ad.species||"").trim().toLowerCase());
+    const key=pre?pre.key:"";
+    const np={species:(ad.species||"").trim(),key,ctype:ad.ctype||""};np.name=(ad.name||"").trim()||np.species||"New plant";
+    const c=careFor(np);
+    S.plants.push({id:"p"+Date.now(),name:np.name,species:np.species,key,ctype:np.ctype,room:(ad.room||"").trim(),photo:ad.photo||(pre&&pre.photo)||"",minMoisture:c.minMoisture,maxMoisture:c.maxMoisture,minLux:c.minLux,sensor});
+    savePlants();S.view="home";S.addSensor=null;S.identify=null}
+  render();
+});
+document.addEventListener("input",e=>{
+  const t=e.target;
+  if(t.dataset.f){const p=S.plants.find(x=>x.id===t.dataset.id);if(!p)return;
+    p[t.dataset.f]=t.type==="range"?+t.value:t.value;
+    if(t.dataset.f==="species"){delete p.key}
+    if(t.dataset.f==="minMoisture")document.getElementById("vm").textContent=t.value;
+    if(t.dataset.f==="minLux")document.getElementById("vl").textContent=t.value;
+    clearTimeout(S._sv);S._sv=setTimeout(savePlants,400)}
+  else if(t.dataset.c==="draft"){S.draft=t.value}
+  else if(t.dataset.s){settings[t.dataset.s]=t.value.trim();saveSettings()}
+  else if(t.dataset.g==="name"||t.dataset.g==="room"||t.dataset.g==="species"){S.addSensor=Object.assign(S.addSensor||{},{[t.dataset.g]:t.value})}
+});
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.dataset.g==="sensor"||t.dataset.g==="ctype"||t.dataset.g==="species"){S.addSensor=Object.assign(S.addSensor||{},{[t.dataset.g]:t.value});if(t.dataset.g==="species")delete S.addSensor.ctype;render()}
+  else if(t.dataset.f==="ctype"){const p=S.plants.find(x=>x.id===t.dataset.id);if(p){p.ctype=t.value;const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;savePlants();render()}}
+  else if(t.dataset.f==="species"){render()}
+});
+document.addEventListener("focusout",()=>setTimeout(render,50));
+setInterval(()=>{if(S.view==="home"||S.view==="detail")render()},60000);
+finishLogin().then(()=>{if(!isDemo())connectHA();render()});
+render();
+</script>
+</body>
+</html>
