@@ -97,7 +97,7 @@ input[type=range]{padding:0;height:28px;accent-color:var(--blue);background:none
 h1,.nm,.n,.rh,.say,.btn,.sect>div:first-child{font-family:Fredoka,-apple-system,system-ui,"Segoe UI",sans-serif}
 .btn,.fab,.qc button.on,.bub.u{color:#10200F}.fab svg{stroke:#10200F}.btn.alt{color:var(--txt)}.btn.red{color:#FF9C90}
 .btn,.icbtn,.fab,.card,.rm{transition:transform .16s cubic-bezier(.2,.8,.3,1)}.btn:active,.icbtn:active,.fab:active,.rm:active{transform:scale(.96)}.card:active{transform:scale(.985)}
-.card{position:relative}.card .mini{position:absolute;left:66px;bottom:6px}.card .mini svg{display:block}
+.card{position:relative}.card .mini{position:absolute;left:62px;bottom:4px}.card .mini svg{display:block}
 .scene{position:relative;height:236px;border-radius:28px;overflow:hidden;margin:12px 0 14px;background:#3A2C20}
 .win{position:absolute;inset:0 0 44px;overflow:hidden;background:linear-gradient(#7CC4EA,#CFEBDD)}.dusk .win{background:linear-gradient(#6C6FA8,#F2A477 75%,#F9CF93)}.night .win{background:linear-gradient(#141D3A,#2E3F63)}
 .win i{position:absolute;display:block}
@@ -145,7 +145,10 @@ h1,.nm,.n,.rh,.say,.btn,.sect>div:first-child{font-family:Fredoka,-apple-system,
 #cheer .water .s-l{animation:pl 1s cubic-bezier(.3,1.5,.5,1) 1.1s both}#cheer .water .s-r{animation:pq 1s cubic-bezier(.3,1.5,.5,1) 1.1s both}
 #cheer .food .sp,#cheer .water .sp{animation:jy .6s cubic-bezier(.3,.7,.3,1) 1.75s both;transform-origin:50% 96%}#cheer .move .sp{animation:mv 1.9s cubic-bezier(.4,.1,.4,1) .2s both;transform-origin:50% 96%}
 #cheer .h{position:absolute;color:#FF8FA3;font-size:24px;animation:ht 1.1s cubic-bezier(.2,.7,.4,1) calc(1.6s + var(--n)*.14s) both}
-.heart{position:absolute;left:58px;bottom:120px;z-index:2;color:#FF8FA3;font-size:20px;pointer-events:none;animation:ht .9s cubic-bezier(.2,.7,.4,1) both}
+.sp{transform-origin:50% 96%;cursor:pointer}.sp .s-gl{transform-origin:60px 88px}
+.puff{position:fixed;z-index:25;translate:-50% calc(-100% - 6px);max-width:230px;width:max-content;background:#FFF9EC;color:#33291C;border-radius:14px;padding:8px 12px;font:600 15px/1.25 Fredoka,sans-serif;font-size:15px!important;pointer-events:none;animation:pf 1.7s linear both}
+.fxp{position:fixed;z-index:24;pointer-events:none;color:#FF8FA3;translate:-50% 0;font-family:Fredoka,sans-serif}.rise{animation:ht 1.1s cubic-bezier(.2,.7,.4,1) both}.tear{background:#7CC8F2;border-radius:60% 60% 50% 50%;animation:dr .8s cubic-bezier(.5,0,.8,.6) both}
+.shine{border-radius:50%;background:#FFD966;box-shadow:0 0 18px 8px #FFD96660;animation:sh 1.5s cubic-bezier(.3,.7,.3,1) both}
 @keyframes up{from{opacity:0;transform:translateY(12px)}}@keyframes gx{from{transform:scaleX(0)}}@keyframes gy{from{transform:scaleY(0)}}@keyframes dl{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
 @keyframes tk{from{transform:scaleY(.25)}to{transform:scaleY(1.1)}}@keyframes ty{0%,60%,100%{transform:none}30%{transform:translateY(-5px)}}@keyframes wg{from{transform:scaleX(1)}to{transform:scaleX(.25)}}
 @keyframes fl{0%{transform:translate(-30px,90px)}12%{transform:translate(70px,40px)}22%{transform:translate(150px,62px)}34%{transform:translate(230px,18px)}46%{transform:translate(330px,50px)}60%,100%{transform:translate(1100px,10px)}}
@@ -154,7 +157,7 @@ h1,.nm,.n,.rh,.say,.btn,.sect>div:first-child{font-family:Fredoka,-apple-system,
 @keyframes pr{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translateY(104px)}}@keyframes pl{from{transform:rotate(-62deg)}to{transform:none}}@keyframes pq{from{transform:rotate(70deg)}to{transform:none}}
 @keyframes jy{0%,100%{transform:none}20%{transform:scale(1.08,.9)}50%{transform:translateY(-24px) scale(.95,1.06)}80%{transform:scale(1.06,.93)}}
 @keyframes mv{0%{transform:translateX(-90px)}12%{transform:translate(-68px,-24px) rotate(6deg)}25%{transform:translateX(-45px) scale(1.05,.94)}37%{transform:translate(-22px,-24px) rotate(6deg)}50%{transform:scale(1.05,.94)}62%{transform:translate(14px,-24px) rotate(6deg)}75%{transform:translateX(26px) scale(1.06,.92)}88%,100%{transform:translateX(26px)}}
-@keyframes ht{0%{opacity:0;transform:scale(.6)}25%{opacity:1;transform:translateY(-8px) scale(1.1)}100%{opacity:0;transform:translateY(-46px)}}
+@keyframes pf{0%{opacity:0;transform:translateY(6px)}9%,82%{opacity:1;transform:none}100%{opacity:0}}@keyframes sh{0%,100%{opacity:0;transform:translateY(8px) scale(.7)}30%,75%{opacity:1;transform:none}}@keyframes ht{0%{opacity:0;transform:scale(.6)}25%{opacity:1;transform:translateY(-8px) scale(1.1)}100%{opacity:0;transform:translateY(-46px)}}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 .hc text{fill:#B4C0AE}.hc rect[data-a]{cursor:pointer}
 </style>
@@ -930,7 +933,7 @@ function roomChips(list){
 function plantCard(p,s){
   const r=s.r||{};
   const chips=s.issues.length?s.issues.map(i=>`<span class="chip ${s.lvl}">${esc(i)}</span>`).join(""):(s.lvl==="ok"?`<span class="chip ok">Happy</span>`:`<span class="chip">${esc(s.label)}</span>`);
-  return `<button class="card" data-a="open" data-id="${esc(p.id)}">${photoBox(p)}<span class="mini">${SPROUT(40,moodOf(p,s))}</span><div class="b"><div class="nm">${esc(p.name)}</div><div class="sp">${esc(p.species||"")}</div><div class="chips">${chips}</div><div class="rd">💧 ${fmt(r.moisture,"%")} &nbsp; ${isNight()?"🌙":"☀️"} ${r.illuminance==null?"–":Math.round(r.illuminance)+" lx"} &nbsp; 🌡 ${fmt(r.temperature,"°")}</div>${waterShort(p)?`<div class="rd">${waterShort(p)}</div>`:""}</div></button>`;
+  return `<button class="card" data-a="open" data-id="${esc(p.id)}">${photoBox(p)}<span class="mini">${SPROUT(46,moodOf(p,s))}</span><div class="b"><div class="nm">${esc(p.name)}</div><div class="sp">${esc(p.species||"")}</div><div class="chips">${chips}</div><div class="rd">💧 ${fmt(r.moisture,"%")} &nbsp; ${isNight()?"🌙":"☀️"} ${r.illuminance==null?"–":Math.round(r.illuminance)+" lx"} &nbsp; 🌡 ${fmt(r.temperature,"°")}</div>${waterShort(p)?`<div class="rd">${waterShort(p)}</div>`:""}</div></button>`;
 }
 function vHome(){
   const all=plants().map(p=>({p,s:statusOf(p)})).sort((a,b)=>rank[a.s.lvl]-rank[b.s.lvl]||a.p.name.localeCompare(b.p.name));
@@ -1066,9 +1069,9 @@ function vSettings(){
 const SPROUT=(sz,mood)=>{
   const m=mood||"",ink="#33201A",eye=(x,y)=>`<ellipse cx="${x}" cy="${y}" rx="4.7" ry="5.1" fill="url(#spEye)"/><circle cx="${x-1.5}" cy="${y-2}" r="1.7" fill="#fff"/>`;
   const shut=`<path d="M40 89q5 4 10 0M70 89q5 4 10 0" class="ln"/>`;
-  const eyes=m==="sleep"?shut:m==="sun"?`<path d="M35 82h22q0 13-10 13t-11-9zM63 82h22l-1 4q-1 9-11 9t-10-13zM56 84h8" fill="${ink}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/><path d="M40 85l4 5M68 85l4 5" stroke="#fff" stroke-width="1.6" opacity=".7"/>`:
+  const eyes=m==="sleep"?shut:m==="sun"?`${eye(45,88)}${eye(75,88)}<g class="s-gl"><path d="M35 82h22q0 13-10 13t-11-9zM63 82h22l-1 4q-1 9-11 9t-10-13zM56 84h8" fill="${ink}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/><path d="M40 85l4 5M68 85l4 5" stroke="#fff" stroke-width="1.6" opacity=".7"/></g>`:
     `<g class="s-eyes">${m==="think"?eye(47,85)+eye(77,85):m==="dim"?eye(45,86)+eye(75,86):eye(45,88)+eye(75,88)}</g>${m==="dry"?`<path d="M38 79l9-3M82 79l-9-3" class="ln"/>`:""}`;
-  const mouth={dry:`<path d="M53 98q7-6 14 0" class="ln"/>`,sleep:`<ellipse cx="60" cy="96" rx="3" ry="2.6" fill="${ink}" class="s-breath"/>`,think:`<path d="M56 97h8" class="ln"/>`,dim:`<path d="M55 97q5-3 10 0" class="ln"/>`,sun:`<path d="M54 99q6 4 12 0" class="ln"/>`,lost:`<path d="M53 97q3.5-3 7 0t7 0" class="ln"/>`,talk:`<ellipse cx="60" cy="96" rx="6" ry="5" fill="${ink}" class="s-talk"/>`,listen:`<path d="M55 96q5 4 10 0" class="ln"/>`}[m]||`<path d="M52 94q8 8 16 0" class="ln"/>`;
+  const mouth={dry:`<path d="M53 98q7-6 14 0" class="ln"/>`,sleep:`<ellipse cx="60" cy="96" rx="3" ry="2.6" fill="${ink}" class="s-breath"/>`,think:`<path d="M56 97h8" class="ln"/>`,dim:`<path d="M55 97q5-3 10 0" class="ln"/>`,sun:`<path d="M54 99q6 4 12 0" class="ln"/>`,lost:`<path d="M53 97q3.5-3 7 0t7 0" class="ln"/>`,wake:`<ellipse cx="60" cy="97" rx="3.6" ry="4.4" fill="${ink}"/>`,talk:`<ellipse cx="60" cy="96" rx="6" ry="5" fill="${ink}" class="s-talk"/>`,listen:`<path d="M55 96q5 4 10 0" class="ln"/>`}[m]||`<path d="M52 94q8 8 16 0" class="ln"/>`;
   const extra={dry:`<path d="M92 70q6 9 0 12q-6-3 0-12z" fill="#7CC8F2" class="s-drop"/>`,sun:`<path d="M95 68q5 8 0 10q-5-2 0-10z" fill="#7CC8F2" class="s-drop"/>`,
     sleep:[0,1,2].map(i=>`<text x="${102+i*6}" y="${44-i*13}" font-size="${11+i*3}" class="s-z" style="--n:${i}">z</text>`).join(""),
     think:[0,1,2].map(i=>`<circle cx="${92+i*8}" cy="${60-i*9}" r="${2.2+i}" fill="#E9F3DC" class="s-dot" style="--n:${i}"/>`).join(""),
@@ -1113,13 +1116,44 @@ function cheer(kind,text){
   d.innerHTML=`<div class="st ${kind}">${SPROUT(180)}${kind==="water"?CAN:kind==="food"?BAG:""}${kind==="move"?"":[...Array(10)].map((_,i)=>`<i class="p" style="left:${kind==="water"?112+i*13%34:104+i*17%44}px;top:${34+i*5%12}px;--n:${i}"></i>`).join("")}${[60,112,160].map((x,i)=>`<span class="h" style="left:${x}px;top:${[50,20,44][i]}px;--n:${i}">♥</span>`).join("")}<div class="cap">${esc(text)}</div></div>`;
   document.body.appendChild(d);setTimeout(()=>d.remove(),2700);
 }
-const HOPS=["Hihi, that tickles.","Thank you for looking after us.","I love a good window.","Leaves up, ready to grow.","Did you say hello to the others too?"];let hopN=0;
-function hop(t){
-  const v=t.querySelector("svg"),s=document.getElementById("say");if(s)s.textContent=HOPS[hopN++%HOPS.length];
-  if(!v||!v.animate||calm())return;
-  const h=document.createElement("span");h.className="heart";h.textContent="♥";t.parentNode.appendChild(h);setTimeout(()=>h.remove(),900);
-  if(hopN%3===2){v.animate([0,-9,8,-6,5,0].map(a=>({transform:`rotate(${a}deg)`})),{duration:640,easing:"cubic-bezier(.4,0,.4,1)"});return}
-  v.animate([{transform:"none"},{transform:"scale(1.08,.9)",offset:.18},{transform:"translateY(-22px) scale(.95,1.06) rotate(-4deg)",offset:.48},{transform:"scale(1.07,.92)",offset:.78},{transform:"none"}],{duration:620,easing:"cubic-bezier(.3,.7,.3,1)"});
+// tap any Sprout: it reacts in its own mood
+const LINES={"":["Hihi, that tickles.","Thank you for looking after us.","I love a good window.","Leaves up, ready to grow."],dry:["Water, please.","So thirsty.","Just a little sip?"],sleep:["Huh? Oh, it is you.","Five more minutes.","Is it morning?"],sun:["Phew, it is hot.","Some shade, please.","My leaves are sizzling."],
+  dim:["A bit more light?","I am reaching for the sun.","It is dark over here."],lost:["Hello? I lost my sensor.","Which pot am I in?","I cannot feel the soil."],think:["Hmm, one moment."],listen:["I am all leaves."],talk:["I am still talking."]};
+let pokeN=0,pokeEnd=0,pokeT=null;
+function poke(v){
+  const m=(v.getAttribute("class").match(/m-(\w+)/)||[])[1]||"",l=LINES[m]||LINES[""],line=l[pokeN%l.length],n=pokeN++,R=v.getBoundingClientRect(),say=v.closest(".scene")&&document.getElementById("say");
+  document.querySelectorAll(".puff,.fxp").forEach(x=>x.remove());
+  const add=(cls,html,x,y,css)=>{const d=document.createElement("div");d.className=cls;d.innerHTML=html;d.style.cssText=`left:${R.left+R.width*x}px;top:${R.top+R.height*y}px;font-size:${Math.max(13,R.width*.2)}px;${css||""}`;document.body.appendChild(d);setTimeout(()=>d.remove(),1700);return d};
+  if(say)say.textContent=line;else{const d=add("puff",esc(line),.5,0),w=d.offsetWidth/2+8;d.style.left=Math.max(w,Math.min(innerWidth-w,R.left+R.width/2))+"px"}
+  if(calm()||!v.animate)return;
+  const D=1500;pokeEnd=Date.now()+D;clearTimeout(pokeT);pokeT=setTimeout(render,D+30); // redraws wait until the reaction is over
+  const E="cubic-bezier(.3,.7,.3,1)",go=(el,k,o)=>{if(typeof el==="string")el=v.querySelector(el);if(el)el.animate(k.map(x=>typeof x==="string"?{transform:x}:x),Object.assign({duration:D,easing:E},o))};
+  const rise=(t,k)=>[0,1,2].slice(0,k).forEach(i=>add("fxp rise",t,.3+i*.22,.05,`animation-delay:${i*.14}s${t==="?"?";color:#E9F3DC":""}`));
+  if(m==="dry"){
+    go(v,["none","rotate(-4deg)","rotate(4deg)","rotate(-3deg)","rotate(2deg)","none"]);
+    go(".s-l",["rotate(-62deg)","rotate(-34deg)","rotate(-72deg)","rotate(-58deg)","rotate(-62deg)"]);go(".s-r",["rotate(70deg)","rotate(40deg)","rotate(80deg)","rotate(66deg)","rotate(70deg)"]);
+    [.24,.72,.3].forEach((x,i)=>add("fxp tear","",x,.68,`width:${R.width*.07}px;height:${R.width*.11}px;animation-delay:${.15+i*.3}s`));
+  }else if(m==="sleep"){
+    const old=v.innerHTML;v.innerHTML=SPROUT(10,"wake").replace(/^<svg[^>]*>|<\/svg>$/g,"");
+    go(v,["none","scale(1.07,.9)","translateY(-14%) scale(.96,1.05)","scale(1.05,.95)","none","none","none"]);
+    go(".s-l",["rotate(-20deg)","rotate(8deg)","none","rotate(-4deg)","rotate(-20deg)"]);go(".s-r",["rotate(24deg)","rotate(-8deg)","none","rotate(4deg)","rotate(24deg)"]);
+    setTimeout(()=>{if(v.isConnected)v.innerHTML=old},D-60);
+  }else if(m==="sun"){
+    go(".s-gl",["none","translate(0,9px) rotate(-5deg)","translate(0,9px) rotate(-5deg)","translate(0,9px) rotate(-5deg)","none"]);
+    const f=k=>[...Array(9)].map((_,i)=>`rotate(${i%2?k*14:k*-14}deg)`);go(".s-l",f(1),{easing:"linear"});go(".s-r",f(-1),{easing:"linear"});
+    [.2,.8].forEach((x,i)=>add("fxp tear","",x,.55,`width:${R.width*.07}px;height:${R.width*.11}px;animation-delay:${i*.35}s`));
+  }else if(m==="dim"){
+    add("fxp shine","",1.02,.02,`width:${R.width*.26}px;height:${R.width*.26}px`);
+    go(v,["none","scale(1.05,.94)","translateY(-3%) scale(.95,1.12)","translateY(-3%) scale(.95,1.12)","none"]);
+    go(".s-l",["rotate(-10deg)","rotate(22deg)","rotate(18deg)","rotate(-10deg)"]);go(".s-r",["rotate(12deg)","rotate(-22deg)","rotate(-18deg)","rotate(12deg)"]);
+  }else if(m==="lost"){
+    go(v,["none","rotate(-11deg)","rotate(-11deg)","rotate(11deg)","rotate(11deg)","none"]);rise("?",3);
+  }else{
+    rise("♥",n%2?1:3);
+    if(n%3===1)go(v,["none","rotate(-9deg)","rotate(8deg)","rotate(-6deg)","rotate(5deg)","none"],{duration:800});
+    else if(n%3===2){go(v,["none","scale(1.08,.88)","translateY(-20%) rotate(180deg)","rotate(360deg) scale(1.06,.93)","rotate(360deg)"],{duration:900})}
+    else go(v,["none","scale(1.08,.9)","translateY(-18%) scale(.95,1.06) rotate(-4deg)","scale(1.07,.92)","translateY(-8%)","none"],{duration:950});
+  }
 }
 
 const CH={get:k=>LS.get("ph.chat",{})[k]||[],set:(k,v)=>{const a=LS.get("ph.chat",{});a[k]=v.slice(-40);LS.set("ph.chat",a)}};
@@ -1424,6 +1458,7 @@ function phoneBox(){
 }
 const ANIM={};
 function render(){
+  if(Date.now()<pokeEnd)return;
   ensureHist();
   const app=document.getElementById("app");
   const keep=document.activeElement&&document.activeElement.dataset&&(document.activeElement.dataset.f||document.activeElement.dataset.s||document.activeElement.dataset.g);
@@ -1439,6 +1474,8 @@ function render(){
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
+  const sp=e.target.closest&&e.target.closest("#app .sp");if(sp){poke(sp);return}
+  pokeEnd=0;
   const t=e.target.closest("[data-a]");if(!t)return;const a=t.dataset.a,id=t.dataset.id;
   if(V.on&&(a==="open"||a==="home"))voiceStop();
   if(a==="open"){S.sel=id;S.view="detail";S.identify=null;S.hsel=null;scrollTo(0,0)}
@@ -1466,7 +1503,7 @@ document.addEventListener("click",e=>{
   else if(a==="mon"){mornSave();return}
   else if(a==="moff"){mornApi("DELETE").then(()=>{S.mn.on=false;flash("Morning message is off.")}).catch(e=>flash("Not changed: "+e.message));return}
   else if(a==="mtest"){wsCall({type:"call_service",domain:"automation",service:"trigger",target:{entity_id:S.mnId||"automation.plant_hub_morning_message"},service_data:{skip_condition:true}},m=>flash(m.success?(mornText(new Date().getDay()===6)?"Sent. Look at your phone.":"All is fine today, so there is nothing to send."):"Not sent: "+((m.error&&m.error.message)||"")));return}
-  else if(a==="hop"){hop(t);return}
+  else if(a==="hop"){const v=t.querySelector(".sp");if(v)poke(v);return}
   else if(a==="moved"){const p=S.plants.find(x=>x.id===id);if(p){p.moved=Date.now();savePlants();cheer("move","A new spot for "+p.name);flash("New average starts tomorrow.")}}
   else if(a==="chat"){S.sel=id||null;S.view="chat";scrollTo(0,0)}
   else if(a==="chatcam"){pickPhoto(d=>{S.chatImg=d;render()},true);return}
