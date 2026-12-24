@@ -257,6 +257,8 @@ const settings=Object.assign({token:"",auth:null,haUrl:"",demo:null,identifyUrl:
 /* Plant Hub photo relay on Windmill. No token: the Pl@ntNet key stays on the server. A device can override it in Settings. */
 const IDENTIFY_URL="https://windmill.designhero.tv/api/r/planthub-identify";
 const identifyUrl=()=>(settings.identifyUrl||"").trim()||IDENTIFY_URL;
+const CHAT_URL="https://windmill.designhero.tv/api/r/planthub-doctor";
+const chatUrl=()=>(settings.chatUrl||"").trim()||CHAT_URL;
 const saveSettings=()=>LS.set("ph.settings",settings);
 
 /* ---------- demo data ---------- */
@@ -606,8 +608,8 @@ function vSettings(){
   <div class="sect"><div style="font-weight:600;margin-bottom:4px">Demo mode</div><div class="note" style="margin-top:0">Shows ten example plants with made-up readings.</div>
    <button class="btn alt" data-a="demo">${isDemo()?"Switch demo off":"Switch demo on"}</button></div>
   <div class="sect"><div style="font-weight:600;margin-bottom:4px">Plant identification</div>
-   <label class="f" style="margin-top:8px">Plant Doctor AI address (optional)</label><input data-s="chatUrl" placeholder="Not connected yet" value="${esc(settings.chatUrl)}">
-   <div class="note" style="margin-top:8px">Photo identification is connected. Nothing to fill in.</div>
+   <label class="f" style="margin-top:8px">Use another Plant Doctor address (optional)</label><input data-s="chatUrl" placeholder="Built in" value="${esc(settings.chatUrl)}">
+   <div class="note" style="margin-top:8px">Photo identification and Plant Doctor are connected. Nothing to fill in.</div>
    <label class="f" style="margin-top:8px">Use another identification address (optional)</label><input data-s="identifyUrl" placeholder="Built in" value="${esc(settings.identifyUrl)}">
    <div class="note">Receives the photo as JSON ({image: base64}) and answers with Pl@ntNet results or a list of names. Leave it empty to use the built in one.</div></div>`;
 }
@@ -629,7 +631,7 @@ function offlineReply(p,q){
   if(r.moisture!=null&&r.moisture<limits(p).minMoisture) t+="Water: "+c.water+" ";
   else if(r.moisture!=null&&r.moisture>limits(p).maxMoisture) t+="The soil is wetter than this plant likes. Hold off watering and check the pot drains. ";
   if(r.illuminance!=null&&daytime()&&r.illuminance<limits(p).minLux) t+="Light: "+c.light+" ";
-  return t+"(Basic answer from the sensor. The AI doctor that reads photos and history is not connected yet.)";
+  return t+"(Basic answer from the sensor only.)";
 }
 async function chatSend(){
   const p=plants().find(x=>x.id===S.sel),key=p?p.id:"all";
@@ -639,13 +641,15 @@ async function chatSend(){
   S.draft="";S.chatImg="";S.chatBusy=true;CH.set(key,msgs);render();scrollTo(0,document.body.scrollHeight);
   let reply="";
   try{
-    if(!settings.chatUrl){reply=offlineReply(p,text)}
-    else{
+    {
       const body={messages:msgs.map(m=>({role:m.r==="u"?"user":"assistant",content:m.t})),
         plants:p?[plantFacts(p)]:plants().map(plantFacts),image:img?img.split(",")[1]:null};
-      const r=await fetch(settings.chatUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      const r=await fetch(chatUrl(),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       if(!r.ok)throw new Error("HTTP "+r.status);
-      const j=await r.json();reply=j.reply||j.text||j.answer||"";
+      const j=await r.json();
+      if(j&&j.ok===false)throw new Error(/limit/.test(j.error||"")?"today's free limit is used up or the free AI is busy, try again later":j.error==="photo too big"||j.error==="photo not readable"?j.error:"the free AI did not answer, try again in a minute");
+      reply=j.reply||j.text||j.answer||"";
+      if(reply&&j.saw_photo===false)reply="The free photo reader is busy, so I did not see your photo. Send it again in a few minutes. From the sensor and your question: "+reply;
       if(!reply)throw new Error("empty answer");
     }
   }catch(e){reply="I could not reach the plant doctor ("+(e.message||e)+"). "+offlineReply(p,text)}
@@ -656,7 +660,7 @@ function vChat(){
   const hint=p?"Ask about "+p.name:"Ask about your plants";
   return `<button class="back" data-a="${p?"open":"home"}" data-id="${p?esc(p.id):""}">${ico.back} ${p?esc(p.name):"Plants"}</button>
   <div style="display:flex;align-items:center;gap:10px;margin:0 4px 2px">${SPROUT(56,S.chatBusy?"think":"")}<h1 style="font-size:28px;margin:0;letter-spacing:-.5px">Sprout</h1></div>
-  <div class="sub" style="margin-bottom:10px">${settings.chatUrl?"Connected. It sees this plant's sensor data and your photo.":"Not connected to the AI yet. Answers are basic, from the sensor only."}</div>
+  <div class="sub" style="margin-bottom:10px">${p?"I can see this plant's sensor readings and any photo you add.":"I can see the sensor readings of all your plants."}</div>
   <div class="chat">${msgs.length?msgs.map(m=>m.r==="a"?`<div class="arow">${SPROUT(30)}<div class="bub a">${esc(m.t)}</div></div>`:`<div class="bub u">${m.img?'<div class="ph1">Photo sent</div>':""}${esc(m.t)}</div>`).join(""):`<div class="note" style="margin:8px 4px">Hi, I am Sprout. Try: "Why are the leaves yellow?" or "Is it getting enough light?" You can attach a photo.</div>`}${S.chatBusy?`<div class="arow">${SPROUT(30,"think")}<div class="bub a">Thinking…</div></div>`:""}</div>
   <div class="composer">${S.chatImg?`<div class="note" style="margin:0 0 6px">Photo attached. <button class="lnk" data-a="chatnoimg">Remove</button></div>`:""}
    <textarea data-c="draft" rows="2" placeholder="${esc(hint)}">${esc(S.draft||"")}</textarea>
