@@ -659,8 +659,9 @@ function vChat(){
 }
 
 /* ---------- Phone as Bluetooth reader (Android Chrome) ---------- */
-const MF={svc:"00001204-0000-1035-6875-776c65652105",mode:"00001a00-0000-1035-6875-776c65652105",data:"00001a01-0000-1035-6875-776c65652105",fw:"00001a02-0000-1035-6875-776c65652105"};
-const BTFILT={filters:[{namePrefix:"Flower"},{namePrefix:"Plant"}],optionalServices:[MF.svc,"00001206-0000-1035-6875-776c65652105","generic_access","device_information","battery_service","0000fe95-0000-1000-8000-00805f9b34fb"]};
+const btUuid=h=>"0000"+h+"-0000-1000-8000-00805f9b34fb"; // standard Bluetooth base; Chrome hides any service not listed under its exact UUID
+const MF={svc:btUuid("1204"),mode:btUuid("1a00"),data:btUuid("1a01"),fw:btUuid("1a02")};
+const BTFILT={filters:[{namePrefix:"Flower"},{namePrefix:"Plant"}],optionalServices:[MF.svc,btUuid("1206"),"generic_access","device_information","battery_service",btUuid("fe95")]};
 function btProblem(){
   if(navigator.bluetooth) return "";
   if(!window.isSecureContext) return "secure";
@@ -673,6 +674,9 @@ async function postState(ent,state,attrs){
   if(!r.ok)throw new Error("Home Assistant said HTTP "+r.status);
 }
 function btSay(m){S.btmsg=m;try{const ae=document.activeElement;if(ae&&ae.blur)ae.blur()}catch(e){}render();flash(m);window.scrollTo(0,document.body.scrollHeight)}
+async function btWrite(ch,bytes){const b=new Uint8Array(bytes);try{await ch.writeValueWithResponse(b)}catch(e){await ch.writeValue(b)}}
+async function btBlink(ch){for(let i=0;i<3;i++){if(i)await new Promise(r=>setTimeout(r,1000));await btWrite(ch,[0xFD,0xFF])}}
+function btValid(d){return d.byteLength>=10&&d.getUint8(7)<=100}
 async function phoneScan(){
   const pr=btProblem();
   if(pr){btSay(pr==="secure"?"secure":"This browser cannot use Bluetooth. Use Chrome on an Android phone.");return}
@@ -699,25 +703,29 @@ async function phoneScan(){
     }
     step="waking the sensor";
     const mc=await sv.getCharacteristic(MF.mode);
-    try{await mc.writeValueWithResponse(new Uint8Array([0xA0,0x1F]))}catch(e){await mc.writeValue(new Uint8Array([0xA0,0x1F]))}
+    await btWrite(mc,[0xA0,0x1F]);
     step="reading the values";
-    const d=(await (await sv.getCharacteristic(MF.data)).readValue());
+    const dc=await sv.getCharacteristic(MF.data);let d=await dc.readValue();
+    // Until live mode is on the sensor answers with filler bytes, seen as moisture over 100
+    for(let t=0;t<3&&!btValid(d);t++){await new Promise(r=>setTimeout(r,500));d=await dc.readValue()}
+    if(!btValid(d))throw new Error("the sensor sent no usable values, try again");
     let bat=null;try{bat=(await (await sv.getCharacteristic(MF.fw)).readValue()).getUint8(0)}catch(e){}
-    try{g.disconnect()}catch(e){}
+    const blinked=btBlink(mc).catch(()=>{}).then(()=>{try{g2.disconnect()}catch(e){}});
     const v={temperature:d.getInt16(0,true)/10,illuminance:d.getUint32(3,true),moisture:d.getUint8(7),conductivity:d.getUint16(8,true)};
     if(bat!=null)v.battery=bat;
     step="saving to Home Assistant";
     const id="phone_"+hash8(dev.id||dev.name||"x"),short=id.slice(-4).toUpperCase();
     const U={moisture:["%","moisture"],temperature:["°C","temperature"],illuminance:["lx","illuminance"],conductivity:["µS/cm",null],battery:["%","battery"]};
     for(const k of Object.keys(v)){await postState("sensor."+id+"_"+k,v[k],{unit_of_measurement:U[k][0],device_class:U[k][1]||undefined,friendly_name:"Plant Sensor "+short+" "+k,source:"Plant Hub phone Bluetooth"})}
+    await blinked;
     btSay("Done. Moisture "+v.moisture+"%, light "+v.illuminance+" lx, "+v.temperature+"°C. It is in the sensor list now.");
-  }catch(e){btSay("Failed while "+step+": "+(e.message||e))}
+  }catch(e){try{dev.gatt.disconnect()}catch(_){}btSay("Failed while "+step+": "+(e.message||e))}
 }
 async function phoneBlink(){
   const pr=btProblem();if(pr){S.btmsg=pr==="secure"?"secure":"This browser cannot use Bluetooth.";render();return}
-  try{const dev=await navigator.bluetooth.requestDevice(BTFILT);const g=await dev.gatt.connect();
-    const mc=await (await g.getPrimaryService(MF.svc)).getCharacteristic(MF.mode);await mc.writeValue(new Uint8Array([0xFD,0xFF]));
-    try{g.disconnect()}catch(e){}flash("Look for the flashing light on the sensor.")}
+  try{const dev=await navigator.bluetooth.requestDevice(BTFILT);flash("Connecting. Watch the light on the sensor.");const g=await dev.gatt.connect();
+    const mc=await (await g.getPrimaryService(MF.svc)).getCharacteristic(MF.mode);await btBlink(mc);
+    try{g.disconnect()}catch(e){}flash("The sensor light should have flashed 3 times.")}
   catch(e){flash("Blink failed: "+(e.message||e))}
 }
 function phoneBox(){
