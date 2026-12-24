@@ -916,7 +916,20 @@ document.addEventListener("change",e=>{
 });
 document.addEventListener("focusout",()=>setTimeout(render,50));
 setInterval(()=>{if(S.view==="home"||S.view==="detail")render()},60000);
-finishLogin().then(()=>{if(!isDemo())connectHA();render()});
+// Home Assistant lets browsers keep this page for 31 days, so ask the server for a newer one and switch to it.
+let updAt=0;
+async function selfUpdate(){
+  if(Date.now()-updAt<60000)return;updAt=Date.now();
+  try{
+    const r=await fetch(location.pathname,{cache:"reload"});if(!r.ok)return; // also replaces the browser's saved copy
+    const t=await r.text(),mine=[...document.querySelectorAll("script:not([src])")].pop().textContent;
+    if(!t.includes("<title>Plant Hub")||!t.trimEnd().endsWith("</html>")||t.includes(mine))return;
+    if(S.view!=="home"||Date.now()-(+sessionStorage.getItem("ph.upd")||0)<120000)return;
+    sessionStorage.setItem("ph.upd",Date.now());location.replace(location.pathname);
+  }catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")selfUpdate()});
+finishLogin().then(()=>{selfUpdate();if(!isDemo())connectHA();render()});
 render();
 </script>
 </body>
