@@ -356,7 +356,10 @@ const DEMO_PLANTS=[
 /* ---------- state ---------- */
 const S={view:"home",sel:null,ha:"idle",sensors:{},msg:"",addSensor:null,identify:null,room:""};
 S.plants=LS.get("ph.plants",[]);
-const hasAuth=()=>!!(settings.token||settings.auth);
+const GUEST=!!document.querySelector('meta[name="ph-guest"]'); // opened through the guest service: plants only, no Home Assistant sign-in
+let me={status:GUEST?"wait":"owner"};
+const canEdit=()=>!GUEST||me.role==="full",canShare=()=>!GUEST||!!me.share;
+const hasAuth=()=>GUEST||!!(settings.token||settings.auth);
 const isDemo=()=>settings.demo===true||(settings.demo===null&&!hasAuth());
 const plants=()=>isDemo()?DEMO_PLANTS:S.plants;
 const savePlants=()=>{ if(!LS.set("ph.plants",S.plants)) flash("Storage is full: remove a photo or plant."); pushPlants(); mornSync() };
@@ -389,9 +392,10 @@ function demoRows(p,m,days){
 }
 // A plant that moved from phone reads to Home Assistant keeps its older history under the old key (p.was)
 const statIds=(p,m)=>[p.sensor,p.was].filter(Boolean).map(k=>statId(k,m));
-function joinRows(p,m,store){const [a,b]=statIds(p,m).map(id=>store[id]||[]);if(!b||!b.length)return a;const has=new Set(a.map(x=>x.t));return a.concat(b.filter(x=>!has.has(x.t))).sort((x,y)=>x.t-y.t)}
+function joinRows(p,m,store){const [a=[],b]=statIds(p,m).map(id=>store[id]||[]);if(!b||!b.length)return a;const has=new Set(a.map(x=>x.t));return a.concat(b.filter(x=>!has.has(x.t))).sort((x,y)=>x.t-y.t)}
 const rowsOf=(p,m)=>{const id=statId(p.sensor,m);if(p.demo&&!H.rows[id])H.rows[id]=demoRows(p,m,31);return joinRows(p,m,H.rows)};
 function fetchStats(ids,days,period,done){
+  if(!ids.length)return false;
   return wsCall({type:"recorder/statistics_during_period",start_time:new Date(addDays(dayStart(Date.now()),-days)).toISOString(),statistic_ids:ids,period,types:["mean"]},m=>{
     if(!m.success){H.err=(m.error&&m.error.message)||"no answer";render();return}
     H.err="";for(const id of ids)done(id,(m.result[id]||[]).filter(x=>x.mean!=null).map(x=>({t:+new Date(x.start),v:x.mean})));
@@ -454,7 +458,7 @@ function soilInfo(p){
 const dayName=n=>n<1?"today":n<2?"tomorrow":n<7?"on "+new Date(addDays(Date.now(),Math.floor(n))).toLocaleDateString("en-GB",{weekday:"long"}):"in about "+Math.round(n)+" days";
 function waterShort(p){const i=soilInfo(p);return i.air||i.deaf?"":i.days==null||i.days===0?"":i.days>14?"No water needed for 2 weeks":"Water "+dayName(i.days)}
 function waterBox(p,box){
-  const i=soilInfo(p),btn=isDemo()?"":`<br><button class="lnk" data-a="watered" data-id="${esc(p.id)}" style="margin-top:8px;font-weight:600">I watered it today</button>`;
+  const i=soilInfo(p),btn=isDemo()||!canEdit()?"":`<br><button class="lnk" data-a="watered" data-id="${esc(p.id)}" style="margin-top:8px;font-weight:600">I watered it today</button>`;
   const seen=i.last?`Last watering ${new Date(i.last).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}. `:"",rn=outside(p)&&rainOn(0);
   if(i.air)return box("warn","Check the sensor","It reads almost nothing, as if it hangs in the air. Push it into the soil up to its line and press the soil around it."+btn);
   if(i.deaf)return box("warn","Check the sensor","You watered, but it did not notice. Push it deeper, press the soil around it, or place it closer to the roots."+btn);
@@ -464,6 +468,7 @@ function waterBox(p,box){
 }
 /* weather: the daily forecast Home Assistant already has */
 function fetchWeather(){
+  if(GUEST){if(Date.now()-(S.wxAt||0)>=36e5){S.wxAt=Date.now();wsCall({type:"ph/weather"},m=>{if(m.success){S.wx=m.result;render()}})}return}
   if(!S.wxe||isDemo()||S.ha!=="online"||Date.now()-(S.wxAt||0)<36e5)return;S.wxAt=Date.now();
   wsCall({type:"call_service",domain:"weather",service:"get_forecasts",service_data:{type:"daily"},target:{entity_id:S.wxe},return_response:true},m=>{
     const f=m.success&&m.result.response&&m.result.response[S.wxe];if(f){S.wx=f.forecast||[];render()}});
@@ -588,7 +593,7 @@ function feedVerdict(p){
 }
 function feedBox(p,box){
   const f=feedVerdict(p),d=t=>new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"long"}),F=FEED[feedKey(p)],C=SHOP[country()],buy=C&&C[feedKey(p)];
-  const got=f.v==null?"":`Measured ${hv(f.v,"conductivity")} in moist soil. It likes ${f.lo} to ${f.hi.toLocaleString("en-US")}. `,fed=isDemo()?"":`<br><button class="lnk" data-a="fed" data-id="${esc(p.id)}" style="margin-top:8px;font-weight:600">I fertilized it today</button>`;
+  const got=f.v==null?"":`Measured ${hv(f.v,"conductivity")} in moist soil. It likes ${f.lo} to ${f.hi.toLocaleString("en-US")}. `,fed=isDemo()||!canEdit()?"":`<br><button class="lnk" data-a="fed" data-id="${esc(p.id)}" style="margin-top:8px;font-weight:600">I fertilized it today</button>`;
   const b=f.k==="high"?box("warn","Too much fertilizer in the soil",got+"Do not feed it now. Rinse the pot with plenty of water and let it drain."):
     f.k==="fed"?box("ok","Fed, nothing to do",`You fertilized it on ${d(p.fed)}. Next time around ${d(f.next)}.`):
     f.k==="low"?box("warn","Time to fertilize",got+(f.dry?"The soil is dry now, so water first and feed the next day. ":"")+"See below what to use."+fed):
@@ -600,7 +605,7 @@ function verdictBox(p,m){
   const L=limits(p),box=(c,t,d)=>`<div class="banner ${c}" style="margin:12px 0 0;border-radius:16px"><div><div class="n" style="font-size:17px">${t}</div><div class="d">${d}</div></div></div>`;
   if(m==="illuminance"){
     const j=lightVerdict(p),need=`It needs ${hv(L.minLux,m)}${L.maxLux?" to "+hv(L.maxLux,m):" or more"}.`,got=`Its daylight average is ${hv(j.v,m)} over ${j.n} days. `;
-    const mv=isDemo()?"":`<br><button class="lnk" data-a="moved" data-id="${esc(p.id)}" style="margin-top:8px;font-weight:600">I moved it, start a new average</button>`;
+    const mv=isDemo()||!canEdit()?"":`<br><button class="lnk" data-a="moved" data-id="${esc(p.id)}" style="margin-top:8px;font-weight:600">I moved it, start a new average</button>`;
     if(j.k==="wait")return box("",`${j.n} of ${LIGHT_DAYS} days measured`,p.moved&&Date.now()-p.moved<7*DAY?"You moved it, so the average starts again. I will tell you if the new spot is right.":"I need a few full days before I judge this spot.");
     if(j.k==="low")return box("warn","Not enough sun here, move it",got+need+" Put it somewhere brighter."+mv);
     if(j.k==="high")return box("warn","Too much sun here, move it",got+need+" Put it somewhere with more shade."+mv);
@@ -665,7 +670,7 @@ function histCard(p,r){
   const tile=(t,v,n)=>`<div style="background:var(--card2);border-radius:14px;padding:10px 12px;min-width:0"><div class="note" style="margin:0;font-size:12px">${t}</div><div style="font-size:17px;font-weight:700;overflow-wrap:anywhere">${v}</div><div class="note" style="margin:0;font-size:11px">${n}</div></div>`;
   const days=n=>n?n+(n===1?" day":" days")+" measured":"no full day yet",b=S.hb;
   const seg=(l,cur,a)=>`<div class="qc">${l.map(([k,t])=>`<button class="${k===cur?"on":""}" data-a="${a}" data-v="${k}">${t}</button>`).join("")}</div>`;
-  const read=!phone?"":b&&b.id===p.id?`<div class="msg">${esc(b.t)}</div>`:`<button class="btn alt" data-a="histread" data-id="${esc(p.id)}">${p.hl?"Get new history from the sensor":"Get the history stored in the sensor"}</button><div class="note">${btProblem()?"Open Plant Hub in Chrome on Android to do this.":"This sensor saves a reading every hour by itself. Hold the phone next to it, the first time takes a few minutes."}${p.hl?" Last history: "+new Date(p.hl*1000).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+".":""}</div>`;
+  const read=!phone||GUEST?"":b&&b.id===p.id?`<div class="msg">${esc(b.t)}</div>`:`<button class="btn alt" data-a="histread" data-id="${esc(p.id)}">${p.hl?"Get new history from the sensor":"Get the history stored in the sensor"}</button><div class="note">${btProblem()?"Open Plant Hub in Chrome on Android to do this.":"This sensor saves a reading every hour by itself. Hold the phone next to it, the first time takes a few minutes."}${p.hl?" Last history: "+new Date(p.hl*1000).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+".":""}</div>`;
   return `<div class="sect"><div style="font-weight:700;font-size:18px">Averages and history</div>
    ${seg(Object.keys(HM).map(k=>[k,HM[k][0]]),m,"hm")}
    ${verdictBox(p,m)}
@@ -675,14 +680,14 @@ function histCard(p,r){
 }
 function readingsOf(p){
   if(p.demo) return {moisture:p.demo.moisture,temperature:p.demo.temperature,illuminance:isNight()?0:p.demo.illuminance,conductivity:p.demo.conductivity,battery:p.demo.battery,age:0};
-  const s=S.sensors[p.sensor]; if(!s) return null;
+  const s=p.sensor&&S.sensors[p.sensor]; if(!s) return null;
   const num=k=>{const v=s[k];return v&&v.state!=="unavailable"&&v.state!=="unknown"&&!isNaN(+v.state)?+v.state:null};
   const ages=Object.values(s).map(v=>(Date.now()-new Date(v.updated).getTime())/36e5);
   return {moisture:num("moisture"),temperature:num("temperature"),illuminance:num("illuminance"),conductivity:num("conductivity"),battery:num("battery"),age:ages.length?Math.min(...ages):99};
 }
 function statusOf(p){
   const r=readingsOf(p);
-  if(!r||r.moisture==null) return {lvl:"none",label:"No data",issues:[],r};
+  if(!r||r.moisture==null) return {lvl:"none",label:p.demo||p.sensor?"No data":"No sensor",issues:[],r};
   if(r.age>8) return {lvl:"none",label:"No signal",issues:["No signal for "+Math.round(r.age)+" h"],r};
   const issues=[];let lvl="ok";const L=limits(p);
   const so=soilInfo(p);
@@ -700,29 +705,58 @@ const rank={bad:0,warn:1,none:2,ok:3};
 
 /* ---------- Shared plant list stored in Home Assistant ---------- */
 const SYS_KEY="plant_hub_plants";let syncReady=false,syncT=null,syncDirty=false;
+// Two people can change the list at the same time, so only the plants changed here are sent, on top of the newest list.
+let rev=0;
+const sig=l=>Object.fromEntries(l.map(p=>[p.id,hash8(JSON.stringify(p))]));
+function changes(){
+  const b=LS.get("ph.base",null),now=sig(S.plants);
+  return {upsert:S.plants.filter(p=>!b||b[p.id]!==now[p.id]),remove:b?Object.keys(b).filter(id=>!now[id]):[]};
+}
+function onTop(list,c){
+  const out=list.filter(p=>!c.remove.includes(p.id));
+  for(const p of c.upsert){const i=out.findIndex(x=>x.id===p.id);if(i<0)out.push(p);else out[i]=p}
+  return out;
+}
+const getPlants=cb=>wsCall(GUEST?{type:"ph/plants"}:{type:"frontend/get_system_data",key:SYS_KEY},m=>{if(!m.success){cb(null);return}if(GUEST)rev=m.result.rev;cb(m.result?m.result.value||[]:[])});
 function pullPlants(){
-  wsCall({type:"frontend/get_system_data",key:SYS_KEY},m=>{
-    const rv=m.success&&m.result?m.result.value:null;
-    if(Array.isArray(rv)){
-      syncReady=true;
-      if(syncDirty||syncT){pushPlants();render();return}
-      if(JSON.stringify(rv)!==JSON.stringify(S.plants)&&!S._sv){S.plants=rv;LS.set("ph.plants",rv)}
-      useHaSensors();
-      render();
-    }else{syncReady=true;if(S.plants.length)pushPlants()}
+  getPlants(rv=>{
+    if(!Array.isArray(rv)){render();return}
+    const first=!LS.get("ph.base",null),c=first&&!syncDirty&&rv.length?{upsert:[],remove:[]}:changes(),mine=onTop(rv,c);
+    LS.set("ph.base",sig(rv));syncReady=true;
+    if(JSON.stringify(mine)!==JSON.stringify(S.plants)){S.plants=mine;LS.set("ph.plants",mine)}
+    if(canEdit()&&(c.upsert.length||c.remove.length))pushPlants();
+    if(canEdit())useHaSensors();
+    render();
   });
 }
+let pushing=false;
 function pushPlants(){
   if(isDemo())return;syncDirty=true;if(!syncReady)return;clearTimeout(syncT);
   syncT=setTimeout(()=>{syncT=null;
-    const v=S.plants;if(JSON.stringify(v).length>3500000){flash("Too many photos to share. Remove a few plant photos.");return}
-    wsCall({type:"frontend/set_system_data",key:SYS_KEY,value:v},m=>{if(m.success)syncDirty=false;else flash("Could not share the plant list: "+((m.error&&m.error.message)||"this Home Assistant user must be an administrator"))});
+    if(pushing){pushPlants();return}
+    const c=changes();if(!c.upsert.length&&!c.remove.length){syncDirty=false;return}
+    const sent=sig(S.plants),fail=t=>{pushing=false;flash("Could not share the plant list: "+t)};
+    const ok=base=>{pushing=false;LS.set("ph.base",base);if(!syncT)syncDirty=false};
+    if(GUEST){pushing=true;if(!wsCall(Object.assign({type:"ph/patch"},c),m=>{if(m.success){ok(sent);pullPlants()}else fail((m.error&&m.error.message)||"no answer")}))pushing=false;return}
+    pushing=getPlants(rv=>{
+      if(!rv){fail("no answer");return}
+      const v=onTop(rv,c);if(JSON.stringify(v).length>3500000){pushing=false;flash("Too many photos to share. Remove a few plant photos.");return}
+      if(!wsCall({type:"frontend/set_system_data",key:SYS_KEY,value:v},m=>{if(!m.success){fail((m.error&&m.error.message)||"this Home Assistant user must be an administrator");return}
+        const others=v.length!==S.plants.length||rv.some(p=>!sent[p.id]||(!c.upsert.some(x=>x.id===p.id)&&hash8(JSON.stringify(p))!==sent[p.id]));
+        ok(sent);if(others)pullPlants()}))pushing=false;
+    });
   },600);
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&syncReady&&!isDemo())pullPlants()});
 /* ---------- Home Assistant live link ---------- */
 let ws=null,wsId=0,retry=0,wsTimer=null;const cbs={};;var S_addr={};
-function wsCall(obj,cb){if(!ws||ws.readyState!==1)return false;const id=++wsId;if(cb)cbs[id]=cb;ws.send(JSON.stringify(Object.assign({id},obj)));return true}
+function guestPost(path,o){return fetch("/g/"+path,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Plant-Hub":"1"},body:JSON.stringify(o||{})})}
+function guestCall(obj,cb){
+  if(S.ha!=="online")return false;
+  guestPost("call",obj).then(async r=>{if(r.status===401){guestOut();return}const m=await r.json();if(cb)cb(m)}).catch(()=>{if(cb)cb({success:false,error:{message:"no connection"}})});
+  return true;
+}
+function wsCall(obj,cb){if(GUEST)return guestCall(obj,cb);if(!ws||ws.readyState!==1)return false;const id=++wsId;if(cb)cbs[id]=cb;ws.send(JSON.stringify(Object.assign({id},obj)));return true}
 function haBase(){return location.origin}
 const CID=()=>location.origin+"/";
 function loginHA(){
@@ -753,6 +787,7 @@ async function getToken(){
   return settings.token||null;
 }
 async function connectHA(){
+  if(GUEST){if(!isDemo())guestStart();return}
   if(isDemo()||!hasAuth()){S.ha="idle";return}
   const tok=await getToken();
   if(!tok){S.ha="badtoken";render();return}
@@ -764,7 +799,7 @@ async function connectHA(){
   ws.onmessage=ev=>{
     const m=JSON.parse(ev.data);
     if(m.type==="auth_required") ws.send(JSON.stringify({type:"auth",access_token:S.tok}));
-    else if(m.type==="auth_ok"){S.ha="online";retry=0;ws.send(JSON.stringify({id:++wsId,type:"get_states"}));S.statesId=wsId;loadAddrs();listenBt();pullPlants();H.at={};wsCall({type:"get_config"},m=>{const c=m.success&&m.result;if(c&&c.latitude!=null){S.country=c.country||"";LS.set("ph.country",S.country);S.geo={lat:c.latitude,lon:c.longitude};LS.set("ph.geo",S.geo);render()}});ws.send(JSON.stringify({id:++wsId,type:"subscribe_events",event_type:"state_changed"}));render()}
+    else if(m.type==="auth_ok"){S.ha="online";retry=0;ws.send(JSON.stringify({id:++wsId,type:"get_states"}));S.statesId=wsId;loadAddrs();listenBt();pullPlants();H.at={};S.shareAt=0;pollShare();wsCall({type:"get_config"},m=>{const c=m.success&&m.result;if(c&&c.latitude!=null){S.country=c.country||"";LS.set("ph.country",S.country);S.geo={lat:c.latitude,lon:c.longitude};LS.set("ph.geo",S.geo);render()}});ws.send(JSON.stringify({id:++wsId,type:"subscribe_events",event_type:"state_changed"}));render()}
     else if(m.type==="auth_invalid"){S.ha="badtoken";ws.onclose=null;render()}
     else if(m.type==="result"&&cbs[m.id]){const f=cbs[m.id];delete cbs[m.id];f(m)}
     else if(m.type==="event"&&m.id===S.advId)hearBt(m.event)
@@ -783,6 +818,7 @@ function loadAddrs(){
   wsCall({type:"config/device_registry/list"},m=>{devs=m.success?m.result:[];done()});
 }
 function blink(key){
+  if(GUEST){S.blink=key;if(!wsCall({type:"ph/blink",key},m=>{S.blink=null;flash(m.success?"Look for the flashing light on the sensor. It blinks for a few seconds.":"Blink failed: "+((m.error&&m.error.message)||"no answer"))})){S.blink=null;flash("Not connected.")}else render();return}
   const addr=S_addr[key];
   if(!addr){flash("Could not find this sensor's Bluetooth address.");return}
   S.blink=key;render();
@@ -947,14 +983,14 @@ function vHome(){
     const rooms=[...new Set(list.map(x=>x.p.room||""))].sort((a,b)=>(a===""?1:0)-(b===""?1:0)||roomOrder(a)-roomOrder(b)||a.localeCompare(b));
     body=rooms.map(r=>`<div class="rh">${esc(r||"No room")}</div><div class="grid">${list.filter(x=>(x.p.room||"")===r).map(({p,s})=>plantCard(p,s)).join("")}</div>`).join("");
   }
-  const empty=!list.length?`<div class="empty">${SPROUT(120)}<br><b style="color:#fff;font-size:18px">No plants yet</b><br>${S.ha==="online"?(freeSensors().length?"Tap + to add a plant to one of your "+freeSensors().length+" sensors.":"Home Assistant is connected but no plant sensor was found yet."):"Tap the gear and sign in with Home Assistant, or switch on Demo mode to look around."}<br><br>${!isDemo()&&!hasAuth()?`<button class="btn" data-a="login" style="max-width:320px;margin:0 auto">Sign in with Home Assistant</button>`:""}</div>`:"";
+  const empty=!list.length?`<div class="empty">${SPROUT(120)}<br><b style="color:#fff;font-size:18px">No plants yet</b><br>${S.ha==="online"?(freeSensors().length?"Tap + to add a plant to one of your "+freeSensors().length+" sensors.":"Tap + to add your first plant."):"Tap the gear and sign in with Home Assistant, or switch on Demo mode to look around."}<br><br>${!isDemo()&&!hasAuth()?`<button class="btn" data-a="login" style="max-width:320px;margin:0 auto">Sign in with Home Assistant</button>`:""}</div>`:"";
   return `<div class="top"><h1>Plants</h1><button class="icbtn" data-a="settings" aria-label="Settings">${ico.gear}</button></div>
-   <div class="sub">${statusPill()}</div>${chipsRow}${banner}${weatherStrip()}${body}${empty}
-   ${isDemo()?"":`<button class="fab" data-a="add" aria-label="Add plant">${ico.plus}</button>`}`;
+   <div class="sub">${statusPill()}</div>${homeTip()}${waitBox()}${chipsRow}${banner}${weatherStrip()}${body}${empty}
+   ${isDemo()||!canEdit()?"":`<button class="fab" data-a="add" aria-label="Add plant">${ico.plus}</button>`}`;
 }
 function statusPill(){
   if(isDemo()) return `<span class="pill"><i class="dot warn"></i>Demo data</span>`;
-  const m={online:["ok","Live from Home Assistant"],connecting:["warn","Connecting…"],offline:["bad","Offline, retrying"+(S.haErr?": "+S.haErr:"")],badtoken:["bad","Token not accepted"],error:["bad","Cannot connect"],idle:["","Not connected"]}[S.ha]||["","…"];
+  const m={online:["ok",GUEST?"Live":"Live from Home Assistant"],connecting:["warn","Connecting…"],offline:["bad","Offline, retrying"+(S.haErr?": "+S.haErr:"")],badtoken:["bad","Token not accepted"],error:["bad","Cannot connect"],idle:["","Not connected"]}[S.ha]||["","…"];
   return `<span class="pill"><i class="dot ${m[0]}"></i>${m[1]}</span>`;
 }
 function gauge(label,val,unit,max,mark,lvl){
@@ -989,7 +1025,7 @@ function vDetail(){
    <div style="padding:0 4px;position:relative"><div style="position:absolute;right:0;top:-74px">${SPROUT(92,moodOf(p,s))}</div><h1 style="padding-right:96px;font-size:30px;margin:0;letter-spacing:-.6px">${esc(p.name)}</h1><div class="sub" style="margin:2px 0 8px;font-style:italic">${esc(p.species||"")}${p.room?" · "+esc(p.room):""}</div>
    <span class="pill"><i class="dot ${s.lvl==="none"?"":s.lvl}"></i>${esc(s.lvl==="ok"?"Happy":s.issues.join(" · ")||s.label)}</span></div>
    ${todoFor(p,s)}
-   <div class="sect" style="margin-top:14px"><div style="font-weight:700;font-size:18px">${p.sensor.startsWith("phone_")&&agoText(p.sensor)?"Last reading, "+agoText(p.sensor):"Right now"}</div>
+   ${!p.demo&&!p.sensor?sensorPick(p):`<div class="sect" style="margin-top:14px"><div style="font-weight:700;font-size:18px">${!p.demo&&p.sensor.startsWith("phone_")&&agoText(p.sensor)?"Last reading, "+agoText(p.sensor):"Right now"}</div>
      ${gauge("Moisture",r.moisture,"%",100,L.minMoisture,mLvl)}
      ${gauge("Light",r.illuminance,isNight()?" lx · night":" lx",Math.max(20000,L.minLux*2),null,"")}
      ${r.illuminance==null?"":`<div class="note" style="margin:-4px 0 12px">${lightNow(p,r)}</div>`}
@@ -998,13 +1034,13 @@ function vDetail(){
      ${gauge("Sensor battery",r.battery,"%",100,15,r.battery!=null&&r.battery<15?"warn":"")}
      <div class="note">The white mark is the level below which the plant gets flagged.</div>
    </div>
-   ${histCard(p,r)}
+   ${histCard(p,r)}`}
    <button class="btn" data-a="chat" data-id="${esc(p.id)}">Ask Sprout about this plant</button>
    ${careCard(p)}
-   <div class="row"><button class="btn alt" data-a="photo" data-id="${esc(p.id)}">Change photo</button><button class="btn alt" data-a="ident" data-id="${esc(p.id)}">What plant is this?</button></div>
-   <div class="row"><button class="btn alt" data-a="photocam" data-id="${esc(p.id)}">Take new photo</button><button class="btn alt" data-a="identcam" data-id="${esc(p.id)}">Scan with camera</button></div>
+   ${canEdit()||isDemo()?`<div class="row"><button class="btn alt" data-a="photo" data-id="${esc(p.id)}">Change photo</button><button class="btn alt" data-a="ident" data-id="${esc(p.id)}">What plant is this?</button></div>
+   <div class="row"><button class="btn alt" data-a="photocam" data-id="${esc(p.id)}">Take new photo</button><button class="btn alt" data-a="identcam" data-id="${esc(p.id)}">Scan with camera</button></div>`:""}
    ${identBox("detail")}
-   ${isDemo()?"":`<div class="sect" style="margin-top:12px"><label class="f" style="margin-top:0">Name</label><input data-f="name" data-id="${esc(p.id)}" value="${esc(p.name)}">
+   ${isDemo()||!canEdit()?"":`<div class="sect" style="margin-top:12px"><label class="f" style="margin-top:0">Name</label><input data-f="name" data-id="${esc(p.id)}" value="${esc(p.name)}">
      <label class="f">Species</label><input data-f="species" data-id="${esc(p.id)}" list="names" value="${esc(p.species||"")}">
      <label class="f">Plant type (sets the care advice)</label>${typeSelect(careFor(p).type,`data-f="ctype" data-id="${esc(p.id)}"`)}
      <label class="f">Room</label><input data-f="room" data-id="${esc(p.id)}" value="${esc(p.room||"")}">${roomQuick(p.room,"detail")}
@@ -1013,15 +1049,14 @@ function vDetail(){
      <label class="f">Flag "not enough sun" when the daylight average is below: <b id="vl">${L.minLux}</b> lx</label><input type="range" min="0" max="20000" step="100" value="${L.minLux}" data-f="minLux" data-id="${esc(p.id)}">
      <label class="f">Flag "too much sun" when the daylight average is above: <b id="vx">${L.maxLux||"never"}</b></label><input type="range" min="0" max="60000" step="1000" value="${L.maxLux}" data-f="maxLux" data-id="${esc(p.id)}">
      <button class="btn alt" data-a="resetlim" data-id="${esc(p.id)}">Reset limits to this plant type</button>
-     <label class="f">Sensor code (last 4 characters in Chrome's list)</label>${codeOf(S_addr[p.sensor])?`<div><b>${plantCode(p)}</b></div>`:`${codeChips(p.code,p.id)}<input data-f="code" data-id="${esc(p.id)}" placeholder="e.g. E0:19" autocapitalize="characters" autocomplete="off" value="${esc(p.code||"")}">`}<div class="note">Sensor: ${esc(p.sensor)}</div><button class="btn alt" data-a="blink" data-key="${esc(p.sensor)}">${S.blink===p.sensor?"Connecting to sensor…":"Make this sensor blink"}</button>
+     ${!p.sensor?"":`<label class="f">Sensor code (last 4 characters in Chrome's list)</label>${codeOf(S_addr[p.sensor])?`<div><b>${plantCode(p)}</b></div>`:`${codeChips(p.code,p.id)}<input data-f="code" data-id="${esc(p.id)}" placeholder="e.g. E0:19" autocapitalize="characters" autocomplete="off" value="${esc(p.code||"")}">`}<div class="note">Sensor: ${esc(p.sensor)}</div><button class="btn alt" data-a="blink" data-key="${esc(p.sensor)}">${S.blink===p.sensor?"Connecting to sensor…":"Make this sensor blink"}</button>`}
      <button class="btn red" data-a="del" data-id="${esc(p.id)}">Remove plant</button></div>`}
    <datalist id="names">${NAMES.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`;
 }
 function vAdd(){
   const fs=freeSensors();
   const a=S.addSensor||{};
-  if(!fs.length) return `<button class="back" data-a="home">${ico.back} Plants</button><div class="top"><h1>Add plant</h1></div><div class="empty">No free sensor yet.<br>Put the sensor in the soil and read it with this phone below, or wait until Home Assistant finds it.</div>${phoneBox()}`;
-  const sel=a.sensor||fs[0];
+  const sel=a.sensor!=null?a.sensor:fs[0]||"";
   const tmp={species:a.species,name:a.name,key:a.key,ctype:a.ctype};
   const has=!!(a.species||a.key||a.ctype);
   const c=careFor(tmp);
@@ -1029,9 +1064,9 @@ function vAdd(){
   const photo=a.photo||(pr&&pr.photo)||"";
   return `<button class="back" data-a="home">${ico.back} Plants</button><div class="top"><h1>Add plant</h1></div>
    <div class="sect">
-   <label class="f" style="margin-top:0">1. Which sensor?</label><select data-g="sensor">${fs.map(k=>`<option value="${esc(k)}" ${k===sel?"selected":""}>${esc(sensorLabel(k))} · moisture ${esc(S.sensors[k].moisture.state)}%</option>`).join("")}${S.plants.length?`<optgroup label="Already in use">${S.plants.map(p=>`<option disabled>${esc((plantCode(p)?plantCode(p)+" · ":"")+p.name)}</option>`).join("")}</optgroup>`:""}</select>
-   <button class="btn alt" data-a="blink" data-key="${esc(sel)}">${S.blink===sel?"Connecting to sensor…":"Make this sensor blink"}</button>
-   <div class="note" style="margin-top:4px">Not sure which sensor this is? Tap it and look for the flashing light.</div>
+   <label class="f" style="margin-top:0">1. Which sensor?</label><select data-g="sensor">${fs.map(k=>`<option value="${esc(k)}" ${k===sel?"selected":""}>${esc(sensorLabel(k))} · moisture ${esc(S.sensors[k].moisture.state)}%</option>`).join("")}<option value="" ${sel?"":"selected"}>No sensor</option>${S.plants.length?`<optgroup label="Already in use">${S.plants.map(p=>`<option disabled>${esc((plantCode(p)?plantCode(p)+" · ":"")+p.name)}</option>`).join("")}</optgroup>`:""}</select>
+   ${!sel?`<div class="note" style="margin-top:4px">${fs.length?"You can add a sensor later.":"No free sensor right now. You can add the plant and give it a sensor later."}</div>`:`<button class="btn alt" data-a="blink" data-key="${esc(sel)}">${S.blink===sel?"Connecting to sensor…":"Make this sensor blink"}</button>
+   <div class="note" style="margin-top:4px">Not sure which sensor this is? Tap it and look for the flashing light.</div>`}
    <label class="f">2. Photo of the plant</label>
    <div class="row" style="align-items:center">${photoBox({name:a.name||a.species||"?",photo},"","width:84px;height:84px;border-radius:18px;flex:none")}<div><button class="btn alt" style="margin-top:0" data-a="addcam">Take photo</button><button class="btn alt" data-a="addphoto">Choose from library</button>${a.photo?`<button class="btn" data-a="addident">Identify this plant</button>`:""}</div></div>
    ${identBox("add")}
@@ -1045,7 +1080,9 @@ function vAdd(){
    <button class="btn" data-a="save">Add plant</button>${phoneBox()}`;
 }
 function vSettings(){
-  return `<button class="back" data-a="home">${ico.back} Plants</button><div class="top"><h1>Settings</h1></div>
+  if(GUEST)return `<button class="back" data-a="home">${ico.back} Plants</button><div class="top"><h1>Settings</h1></div>
+  <div class="sect"><div style="font-weight:600;margin-bottom:4px">${esc(me.name||"")}</div>${statusPill()}<div class="note">${canShare()?"You can change the plants and share them.":canEdit()?"You can view and change the plants.":"You can view the plants."}</div></div>${homeTip(true)}${canShare()?shareCard():""}`;
+  return `<button class="back" data-a="home">${ico.back} Plants</button><div class="top"><h1>Settings</h1></div>${isDemo()||S.ha!=="online"?"":shareCard()}
   <div class="sect"><div style="font-weight:600;margin-bottom:4px">Home Assistant</div>${statusPill()}
    <button class="btn" data-a="login">${settings.auth?"Sign in again":"Sign in with Home Assistant"}</button>
    <div class="note">Use your normal Home Assistant login. Nothing to copy or paste.</div>
@@ -1377,6 +1414,7 @@ async function btSave(key,c){
 function btShow(m){closeKey();S.btmsg="";try{document.activeElement.blur()}catch(e){}render();flash(m);const el=document.getElementById("btcard");if(el)el.scrollIntoView({block:"center"})}
 // This sensor belongs to a plant already in the app
 async function btLink(c,p,asked){
+  if(!p.sensor)p.sensor=c.key;
   if(p.sensor.startsWith("phone_"))await btSave(p.sensor,Object.assign({},c,{code:c.code||p.code}));
   if(c.b)p.bt={b:c.b,t:c.t};
   if(codeOf(c.code)&&!codeOf(S_addr[p.sensor]))p.code=codeOf(c.code);
@@ -1466,6 +1504,7 @@ async function phoneBlink(key){
   catch(e){flash("Blink failed: "+(e.message||e))}
 }
 function phoneBox(){
+  if(GUEST)return "";
   const pr=btProblem();let m=S.btmsg||"";
   const sec=`<div class="note" style="color:#FFE066">Chrome blocks Bluetooth on plain http pages. One time only: in Chrome on this phone open <b>chrome://flags/#unsafely-treat-insecure-origin-as-secure</b>, type <b>${esc(location.origin)}</b> in the box, set it to <b>Enabled</b>, tap <b>Relaunch</b>, then open Plant Hub again.</div>`;
   return `<div class="sect" style="margin-top:12px"><div style="font-weight:700;font-size:18px">Read a sensor with this phone</div>
@@ -1474,12 +1513,145 @@ function phoneBox(){
    ${S.btc?"":sensorKey()}${S.btc?"":`<button class="btn" data-a="phonescan">Find sensor with this phone</button>`}${btCard()}${m&&m!=="secure"?`<div class="note" style="margin-top:8px">${esc(m)}</div>`:""}</div>`;
 }
 const ANIM={};
+/* ---------- Sharing: QR code, approval, people ---------- */
+// QR code, version 5, error correction L, one fixed mask. Holds up to 106 characters.
+function qrSvg(text){
+  const N=37,by=new TextEncoder().encode(text);if(by.length>106)throw new Error("address too long");
+  const bits=[];const put=(v,n)=>{for(let i=n-1;i>=0;i--)bits.push(v>>i&1)};
+  put(4,4);put(by.length,8);by.forEach(b=>put(b,8));put(0,Math.min(4,864-bits.length));while(bits.length%8)bits.push(0);
+  const d=[];for(let i=0;i<bits.length;i+=8)d.push(parseInt(bits.slice(i,i+8).join(""),2));for(let i=0;d.length<108;i++)d.push(i%2?17:236);
+  const ex=[],lg=[];for(let i=0,x=1;i<255;i++){ex[i]=x;lg[x]=i;x<<=1;if(x>255)x^=285}
+  const mul=(a,b)=>a&&b?ex[(lg[a]+lg[b])%255]:0;
+  let g=[1];for(let i=0;i<26;i++){const q=[...g,0];g.forEach((c,j)=>{q[j+1]^=mul(c,ex[i])});g=q}
+  const rem=[...d,...Array(26).fill(0)];for(let i=0;i<108;i++){const f=rem[i];if(f)g.forEach((c,j)=>{rem[i+j]^=mul(c,f)})}
+  const all=[...d,...rem.slice(108)],m=[...Array(N)].map(()=>Array(N).fill(null)),set=(x,y,v)=>{if(x>=0&&y>=0&&x<N&&y<N)m[y][x]=v?1:0};
+  for(const [cx,cy] of [[3,3],[N-4,3],[3,N-4]])for(let y=-4;y<5;y++)for(let x=-4;x<5;x++){const k=Math.max(Math.abs(x),Math.abs(y));set(cx+x,cy+y,k!==2&&k!==4)}
+  for(let y=-2;y<3;y++)for(let x=-2;x<3;x++)set(30+x,30+y,Math.max(Math.abs(x),Math.abs(y))!==1);
+  for(let i=8;i<N-8;i++){set(i,6,i%2===0);set(6,i,i%2===0)}
+  let f=1<<3;for(let i=0;i<10;i++)f=f<<1^(f>>9)*0x537;f=(1<<3<<10|f)^0x5412; // level L, mask 0
+  const F=i=>f>>i&1;
+  for(let i=0;i<6;i++)set(8,i,F(i));set(8,7,F(6));set(8,8,F(7));set(7,8,F(8));for(let i=9;i<15;i++)set(14-i,8,F(i));
+  for(let i=0;i<8;i++)set(N-1-i,8,F(i));for(let i=8;i<15;i++)set(8,N-15+i,F(i));set(8,N-8,1);
+  let k=0;for(let c=N-1;c>0;c-=2){if(c===6)c=5;for(let v=0;v<N;v++)for(const x of [c,c-1]){const y=(c+1&2)?v:N-1-v;if(m[y][x]!=null)continue;const b=k<1072?all[k>>3]>>7-(k&7)&1:0;k++;m[y][x]=b^((x+y)%2===0?1:0)}}
+  let p="";m.forEach((r,y)=>r.forEach((v,x)=>{if(v)p+=`M${x+4} ${y+4}h1v1h-1z`}));
+  return `<svg viewBox="0 0 45 45" role="img" aria-label="QR code" shape-rendering="crispEdges" style="display:block;width:min(100%,280px);margin:12px auto;border-radius:16px;background:#fff"><path d="${p}" fill="#000"/></svg>`;
+}
+const CMD_KEY="plant_hub_share_cmd",STATE_KEY="plant_hub_share_state",INV_MS=6e5;
+const sha256=async s=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+function gotShare(v){
+  const old=JSON.stringify([S.sh,S.inv]);S.sh=v;
+  if(S.inv&&(v&&v.used===S.inv.hash||Date.now()>S.inv.exp))S.inv=null;
+  if(!GUEST&&v&&v.rev&&v.rev!==rev){const go=rev;rev=v.rev;if(go&&syncReady)pullPlants()}
+  if(JSON.stringify([S.sh,S.inv])!==old)render();
+}
+function pollShare(){
+  if(isDemo()||S.ha!=="online"||!canShare()||document.visibilityState!=="visible")return;
+  if(Date.now()-(S.shareAt||0)<(S.view==="settings"?3000:15000))return;S.shareAt=Date.now();
+  if(GUEST)wsCall({type:"ph/share"},m=>{if(m.success)gotShare(m.result)});
+  else wsCall({type:"frontend/get_system_data",key:STATE_KEY},m=>{if(m.success)gotShare(m.result&&m.result.value||null)});
+}
+setInterval(pollShare,1500);
+// The owner leaves the request in Home Assistant, the guest service picks it up within a few seconds
+function share(c){
+  return new Promise(done=>{
+    const no=m=>{flash("Not done: "+((m&&m.error&&m.error.message)||"no answer"));done(false)};
+    if(GUEST){if(!wsCall(Object.assign({},c,{type:"ph/"+c.do}),m=>{if(!m.success){no(m);return}gotShare(m.result);done(true)}))no();return}
+    if(!wsCall({type:"frontend/get_system_data",key:CMD_KEY},m=>{
+      const l=(m.success&&m.result&&m.result.value||[]).filter(x=>Date.now()-x.t<INV_MS),id="c"+Date.now()+Math.random().toString(36).slice(2,8);
+      wsCall({type:"frontend/set_system_data",key:CMD_KEY,value:[...l,Object.assign({id,t:Date.now()},c)]},async m=>{
+        if(!m.success){no(m);return}
+        for(let i=0;i<10;i++){await new Promise(r=>setTimeout(r,1500));S.shareAt=0;pollShare();if(S.sh&&(S.sh.done||[]).includes(id)){done(true);return}}
+        no({error:{message:"the sharing service on Hero Mini does not answer"}});
+      })}))no();
+  });
+}
+async function invite(){
+  if(!window.isSecureContext||!crypto.subtle){flash("Open Plant Hub through its https address to share it.");return}
+  if(S.invBusy)return;S.invBusy=true;render();
+  const s=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replace(/[+]/g,"-").replace(/[/]/g,"_"),hash=await sha256(s);
+  const ok=await share({do:"invite",hash});S.invBusy=false;
+  if(ok&&S.sh&&S.sh.url)S.inv={hash,exp:Date.now()+INV_MS-15000,svg:qrSvg(S.sh.url+"/#j="+s)};
+  render();
+}
+function waitBox(){
+  if(isDemo()||!canShare()||!S.sh)return "";
+  return (S.sh.pending||[]).map(d=>`<div class="sect" style="margin:12px 0"><div style="font-weight:700;font-size:18px">${esc(d.name)} wants to join</div>
+   <div class="note" style="margin:2px 0 4px">Only allow it if that phone shows this number:</div><div style="font-size:34px;font-weight:700;letter-spacing:4px">${esc(d.code)}</div>
+   <button class="btn" data-a="decide" data-dev="${esc(d.id)}" data-v="view">Allow, view only</button>
+   <button class="btn alt" data-a="decide" data-dev="${esc(d.id)}" data-v="full">Allow, can change plants</button>
+   ${GUEST?"":`<button class="btn alt" data-a="decide" data-dev="${esc(d.id)}" data-v="share">Allow, can change plants and share</button>`}
+   <button class="btn red" data-a="decide" data-dev="${esc(d.id)}" data-v="no">Do not allow</button></div>`).join("");
+}
+function shareCard(){
+  const sh=S.sh,pp=sh&&sh.people||[];
+  if(!GUEST&&!sh)return `<div class="sect"><div style="font-weight:600;margin-bottom:4px">Share Plant Hub</div><div class="note" style="margin:0">Sharing is not set up on Hero Mini yet.</div></div>`;
+  return waitBox()+`<div class="sect"><div style="font-weight:600;margin-bottom:4px">Share Plant Hub</div><div class="note" style="margin:0">Gives someone the plants only, nothing else in the house. You approve their phone after they scan.</div>
+   ${S.inv?`${S.inv.svg}<div class="note" style="text-align:center">Scan with the phone's camera. Works once, until ${new Date(S.inv.exp).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}.</div><button class="btn alt" data-a="inviteoff">Hide the code</button>`:`<button class="btn" data-a="invite">${S.invBusy?"Making the code…":"Share with a QR code"}</button>`}</div>
+   ${pp.length?`<div class="sect"><div style="font-weight:600;margin-bottom:4px">People</div>${pp.map(d=>`<div class="res" style="display:flex;gap:12px;align-items:center"><span style="min-width:0;flex:1"><b>${esc(d.name)}</b><small style="font-style:normal">${d.share?"Can change plants and share":d.role==="full"?"Can change plants":"View only"}${d.by&&d.by!=="owner"?" · let in by "+esc(d.by):""}</small></span>${GUEST&&d.share?"":`<button class="lnk" style="color:var(--bad)" data-a="unshare" data-dev="${esc(d.id)}">Remove</button>`}</div>`).join("")}</div>`:""}`;
+}
+/* ---------- Guest phone ---------- */
+let gT=null;
+const standalone=()=>navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
+function guestOut(){if(me.status==="none")return;me={status:"none"};S.ha="idle";S.sh=S.inv=null;S.plants=[];S.sensors={};syncReady=syncDirty=false;["ph.plants","ph.base","ph.geo","ph.chat"].forEach(k=>localStorage.removeItem(k));clearInterval(gT);gT=null;render()}
+async function guestStart(){
+  clearTimeout(wsTimer);
+  const again=()=>{wsTimer=setTimeout(guestStart,me.status==="pending"?2500:Math.min(30000,2000*(++retry)))};
+  try{
+    let r=await guestPost("me"),j=await r.json();const k=/^#k=([\w-]+)$/.exec(location.hash),q=/^#j=([\w-]+)$/.exec(location.hash);
+    if(!r.ok)throw 0;
+    if(j.status==="none"&&k){r=await guestPost("restore",{k:k[1]});const x=await r.json();if(r.ok)j=x;else S.joinErr=x.error}
+    if(j.status==="none"&&me.status!=="none"){guestOut()}
+    if(j.status==="none"){if(q){S.joinCode=q[1];history.replaceState(null,"","/")}render();return}
+    if(k&&!standalone()&&!S.keep)history.replaceState(null,"","/");
+    me=j;S.joinErr="";
+    if(j.status==="pending"){render();again();return}
+    history.replaceState(null,"",location.hash.startsWith("#j=")?"/":location.href);retry=0;S.ha="online";if(settings.demo){settings.demo=false;saveSettings()}
+    wsCall({type:"ph/geo"},m=>{if(m.success&&m.result){S.geo=m.result;LS.set("ph.geo",S.geo);S.country=m.result.country||"";LS.set("ph.country",S.country);render()}});
+    wsCall({type:"ph/addresses"},m=>{if(m.success){S_addr=m.result;render()}});
+    H.at={};pullPlants();guestStates();clearInterval(gT);gT=setInterval(guestStates,15000);pollShare();
+  }catch(e){S.haErr="";if(me.status==="wait"){S.joinErr="No connection. Trying again…"}S.ha="offline";render();again()}
+}
+function guestStates(){
+  if(document.visibilityState!=="visible")return;
+  wsCall({type:"ph/states"},m=>{
+    if(!m.success){S.haErr=(m.error&&m.error.message)||"";S.ha="offline";clearInterval(gT);clearTimeout(wsTimer);wsTimer=setTimeout(guestStart,5000);render();return}
+    ingest(m.result.states);if(syncReady&&rev&&m.result.rev!==rev)pullPlants();render()});
+}
+async function guestJoin(){
+  if(S.joining||!S.joinCode)return;S.joining=true;
+  try{const r=await guestPost("join",{s:S.joinCode,name:(S.joinName||"").trim()}),j=await r.json();S.joinCode="";
+    if(r.ok){me=j;S.joinErr=""}else S.joinErr=j.error||"Something went wrong";
+  }catch(e){S.joinErr="No connection. Try again."}
+  S.joining=false;document.activeElement&&document.activeElement.blur();render();if(me.status!=="none")guestStart();
+}
+// iPhone gives a Home Screen app its own sign-in, so the icon carries a key that works once, for 10 minutes
+async function guestKey(){
+  try{const r=await guestPost("key"),j=await r.json();if(!r.ok)throw 0;history.replaceState(null,"","/#k="+j.k);S.keep=true}catch(e){flash("No connection. Try again.")}
+  render();
+}
+function homeTip(always){
+  if(!GUEST||standalone()||(!always&&LS.get("ph.kept",0)))return "";
+  const ios=/iPhone|iPad/.test(navigator.userAgent);
+  return `<div class="sect" style="margin:12px 0"><div style="font-weight:700;font-size:18px">Keep Plant Hub on this phone</div>${S.keep?`<div class="note" style="margin:4px 0 0">1. ${ios?"Tap the Share button in Safari":"Open the browser menu"}.<br>2. Tap <b>Add to Home Screen</b>, then <b>Add</b>.<br>3. Open Plant Hub from the new icon <b>within 10 minutes</b>, one time. After that it stays signed in.</div>`:`<div class="note" style="margin:2px 0 0">Put it on the Home Screen, like an app.</div><button class="btn" data-a="keep">Show me how</button>`}${always?"":`<button class="btn alt" data-a="keepno">Not now</button>`}</div>`;
+}
+function vJoin(){
+  const box=h=>`<div class="top"><h1>Plant Hub</h1></div><div class="sect" style="text-align:center;padding:28px 20px">${SPROUT(72)}${h}</div>`,err=S.joinErr?`<div class="note" style="color:#FFE066;margin-top:12px">${esc(S.joinErr)}</div>`:"";
+  if(me.status==="pending")return box(`<div style="font-weight:700;font-size:20px;margin-top:12px">Almost there</div><div class="note">Show this number to the person who shared Plant Hub with you. This page opens by itself once they allow it.</div><div style="font-size:48px;font-weight:700;letter-spacing:6px;margin-top:8px">${esc(me.code)}</div>`);
+  if(me.status==="wait")return box(`<div class="note">${S.joinErr?esc(S.joinErr):"Opening…"}</div>`);
+  if(S.joinCode)return box(`<div style="font-weight:700;font-size:20px;margin-top:12px">You are invited to see the plants</div><label class="f" style="text-align:left">Your name</label><input data-c="joinname" maxlength="30" autocomplete="given-name" value="${esc(S.joinName||"")}"><button class="btn" data-a="join">Join</button>${err}`);
+  return box(`<div style="font-weight:700;font-size:20px;margin-top:12px">Scan a QR code to join</div><div class="note">Ask someone who uses Plant Hub to open Settings and tap Share with a QR code. If you put Plant Hub on your Home Screen, open it from that icon.</div>${err}`);
+}
+function sensorPick(p){
+  const fs=freeSensors();
+  return `<div class="sect" style="margin-top:14px"><div style="font-weight:700;font-size:18px">No sensor on this plant</div><div class="note" style="margin:2px 0 0">${fs.length&&canEdit()?"Put a free sensor in its soil and pick it here.":"Readings appear here once it has one."}</div>${fs.length&&canEdit()?`<label class="f">Sensor</label><select data-f="sensor" data-id="${esc(p.id)}"><option value="">Pick a sensor</option>${fs.map(k=>`<option value="${esc(k)}">${esc(sensorLabel(k))}</option>`).join("")}</select>`:""}</div>`;
+}
 function render(){
   if(Date.now()<pokeEnd)return;
   ensureHist();
   const app=document.getElementById("app");
-  const keep=document.activeElement&&document.activeElement.dataset&&(document.activeElement.dataset.f||document.activeElement.dataset.s||document.activeElement.dataset.g);
+  const keep=document.activeElement&&document.activeElement.dataset&&(document.activeElement.dataset.f||document.activeElement.dataset.s||document.activeElement.dataset.g||document.activeElement.dataset.c==="joinname");
   if(keep&&document.activeElement.tagName==="INPUT"&&document.activeElement.type!=="range") return;
+  if(GUEST&&me.status!=="ok"){if(keep)return;app.innerHTML=vJoin();return}
   const v={home:vHome,detail:vDetail,add:vAdd,settings:vSettings,chat:vChat}[S.view]();
   app.style.setProperty("--t",-(Date.now()/1000%86400).toFixed(2)+"s");
   const now=Date.now(),since=(k,v)=>{const o=ANIM[k];if(!o||o.v!==v)ANIM[k]={v,at:now};return now-ANIM[k].at},e=since("e",S.view+(S.view==="detail"||S.view==="chat"?S.sel:"")),c=since("c",[S.view,S.sel,S.hm,S.hr].join()),g=since("m",S.msg);
@@ -1497,7 +1669,14 @@ document.addEventListener("click",e=>{
   if(V.on&&(a==="open"||a==="home"))voiceStop();
   if(a==="open"){S.sel=id;S.view="detail";S.identify=null;S.hsel=null;scrollTo(0,0)}
   else if(a==="home"){S.view="home";S.identify=null}
-  else if(a==="settings"){S.view="settings";S.mn=null;if(!isDemo()&&S.ha==="online")mornLoad()}
+  else if(a==="settings"){S.view="settings";S.mn=null;if(!GUEST&&!isDemo()&&S.ha==="online")mornLoad();S.shareAt=0;pollShare()}
+  else if(a==="join"){guestJoin();return}
+  else if(a==="keep"){guestKey();return}
+  else if(a==="keepno"){LS.set("ph.kept",1)}
+  else if(a==="invite"){invite();return}
+  else if(a==="inviteoff"){S.inv=null}
+  else if(a==="decide"){share({do:"decide",dev:t.dataset.dev,role:t.dataset.v});return}
+  else if(a==="unshare"){if(confirm("Remove this phone? It loses access right away."))share({do:"remove",dev:t.dataset.dev});return}
   else if(a==="add"){S.addSensor=null;S.btc=null;S.btmsg="";S.view="add"}
   else if(a==="btpick"){const p=id&&S.plants.find(x=>x.id===id),v=t.dataset.v;if(p){p.code=v;savePlants();useHaSensors()}else if(S.btc){S.btc.code=v;S.btc.guessed=false;if(btCode())return}}
   else if(a==="btnew"){if(!btCode())btTry(c=>btUse(c,c.key));return}
@@ -1550,9 +1729,9 @@ document.addEventListener("click",e=>{
     else if(x){const p=S.plants.find(q=>q.id===S.sel);if(p){p.species=x.species||x.name;delete p.ctype;delete p.key;if(/^(Plant|New plant|Other)/.test(p.name))p.name=x.name||p.name;const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;delete p.maxLux;savePlants();S.identify=null;flash("Care advice and limits updated for "+c.label)}}}
   else if(a==="del"){if(confirm("Remove this plant from the app? The sensor stays in Home Assistant.")){S.plants=S.plants.filter(p=>p.id!==id);savePlants();S.view="home"}}
   else if(a==="save"){
-    const ad=S.addSensor||{},fs=freeSensors(),sensor=ad.sensor||fs[0];
+    const ad=S.addSensor||{},fs=freeSensors(),sensor=ad.sensor!=null?ad.sensor:fs[0]||"";
     if(S.btc&&!S.btc.plant){btShow("First tell me if this sensor is new.");return}
-    if(!sensor||S.plants.some(p=>p.sensor===sensor)){flash("Pick a free sensor first.");return}
+    if(sensor&&S.plants.some(p=>p.sensor===sensor)){flash("Pick a free sensor first.");return}
     const pre=PRESETS.find(x=>x.name.toLowerCase()===(ad.species||"").trim().toLowerCase());
     const key=pre?pre.key:"";
     const np={species:(ad.species||"").trim(),key,ctype:ad.ctype||""};np.name=(ad.name||"").trim()||np.species||"New plant";
@@ -1564,6 +1743,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("input",e=>{
   const t=e.target;
+  if(t.dataset.f==="sensor")return;
   if(t.dataset.f){const p=S.plants.find(x=>x.id===t.dataset.id);if(!p)return;
     p[t.dataset.f]=t.type==="range"?+t.value:t.value;
     if(t.dataset.f==="species"){delete p.key}
@@ -1573,6 +1753,7 @@ document.addEventListener("input",e=>{
     clearTimeout(S._sv);S._sv=setTimeout(savePlants,400)}
   else if(t.dataset.m==="time"){if(S.mn&&t.value)S.mn.time=t.value}
   else if(t.dataset.c==="draft"){S.draft=t.value}
+  else if(t.dataset.c==="joinname"){S.joinName=t.value}
   else if(t.dataset.c==="btcode"){if(S.btc){S.btc.code=t.value;S.btc.guessed=false}}
   else if(t.dataset.s){settings[t.dataset.s]=t.value.trim();saveSettings()}
   else if(t.dataset.g==="name"||t.dataset.g==="room"||t.dataset.g==="species"){S.addSensor=Object.assign(S.addSensor||{},{[t.dataset.g]:t.value})}
@@ -1581,6 +1762,7 @@ document.addEventListener("change",e=>{
   const t=e.target;
   if(t.dataset.c==="btcode"){btCode();return}
   if(t.dataset.v==="name"){settings.voiceName=t.value;saveSettings();voiceTry();return}
+  if(t.dataset.f==="sensor"){const p=S.plants.find(x=>x.id===t.dataset.id);if(p&&t.value){p.sensor=t.value;const b=S_bt[t.value];if(b&&b.b)p.bt={b:b.b,t:b.t};savePlants();render()}return}
   if(t.dataset.g==="sensor"||t.dataset.g==="ctype"||t.dataset.g==="species"){S.addSensor=Object.assign(S.addSensor||{},{[t.dataset.g]:t.value});if(t.dataset.g==="species")delete S.addSensor.ctype;render()}
   else if(t.dataset.f==="ctype"){const p=S.plants.find(x=>x.id===t.dataset.id);if(p){p.ctype=t.value;const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;delete p.maxLux;savePlants();render()}}
   else if(t.dataset.f==="species"){render()}
