@@ -318,7 +318,10 @@ function demoRows(p,m,days){
     out.push({t,v:m==="illuminance"?Math.max(0,base*1.57*Math.sin(Math.max(0,sunAlt(t+HR/2))/70*Math.PI/2)*w):m==="moisture"?base+8-(n%5)*4-h/12:m==="temperature"?base-2+3*Math.sin((h-9)/24*2*Math.PI)+w:base*(.9+.1*w)})}
   return out;
 }
-const rowsOf=(p,m)=>{const id=statId(p.sensor,m);if(p.demo&&!H.rows[id])H.rows[id]=demoRows(p,m,31);return H.rows[id]||[]};
+// A plant that moved from phone reads to Home Assistant keeps its older history under the old key (p.was)
+const statIds=(p,m)=>[p.sensor,p.was].filter(Boolean).map(k=>statId(k,m));
+function joinRows(p,m,store){const [a,b]=statIds(p,m).map(id=>store[id]||[]);if(!b||!b.length)return a;const has=new Set(a.map(x=>x.t));return a.concat(b.filter(x=>!has.has(x.t))).sort((x,y)=>x.t-y.t)}
+const rowsOf=(p,m)=>{const id=statId(p.sensor,m);if(p.demo&&!H.rows[id])H.rows[id]=demoRows(p,m,31);return joinRows(p,m,H.rows)};
 function fetchStats(ids,days,period,done){
   return wsCall({type:"recorder/statistics_during_period",start_time:new Date(addDays(dayStart(Date.now()),-days)).toISOString(),statistic_ids:ids,period,types:["mean"]},m=>{
     if(!m.success){H.err=(m.error&&m.error.message)||"no answer";render();return}
@@ -329,14 +332,14 @@ function ensureHist(){
   if(isDemo()||S.ha!=="online")return;
   const due=k=>Date.now()-(H.at[k]||0)>15*6e4;
   if(S.view==="home"||S.view==="chat"){
-    const ids=S.plants.map(p=>statId(p.sensor,"illuminance")).filter(id=>due(id));
+    const ids=S.plants.flatMap(p=>statIds(p,"illuminance")).filter(id=>due(id));
     if(ids.length&&fetchStats(ids,8,"hour",(id,r)=>{const o=H.rows[id];H.rows[id]=o&&r.length?o.filter(x=>x.t<r[0].t).concat(r):o||r}))ids.forEach(id=>H.at[id]=Date.now());
   }
   const p=S.view==="detail"&&S.plants.find(x=>x.id===S.sel);if(!p)return;
   const k="all "+p.sensor;
-  if(due(k)&&fetchStats(Object.keys(HM).map(m=>statId(p.sensor,m)),31,"hour",(id,r)=>{H.rows[id]=r}))H.at[k]=Date.now();
+  if(due(k)&&fetchStats(Object.keys(HM).flatMap(m=>statIds(p,m)),31,"hour",(id,r)=>{H.rows[id]=r}))H.at[k]=Date.now();
   const m=S.hm||"illuminance",id=statId(p.sensor,m),y="year "+id;
-  if(S.hr==="year"&&due(y)&&fetchStats([id],365,m==="illuminance"?"hour":"day",(id,r)=>{H.year[id]=r}))H.at[y]=Date.now();
+  if(S.hr==="year"&&due(y)&&fetchStats(statIds(p,m),365,m==="illuminance"?"hour":"day",(id,r)=>{H.year[id]=r}))H.at[y]=Date.now();
 }
 // One value per local day. Light counts daylight hours only, and a day needs most of them measured to count for a verdict.
 function byDay(rows,m){
@@ -387,7 +390,7 @@ function histSlots(p,m,range){
   if(range==="day")return [...Array(24)].map((_,i)=>{const t=t0+i*HR,x=rows.find(q=>q.t===Math.floor(t/HR)*HR);return {v:x?x.v:null,ax:i%6===0?String(i).padStart(2,"0")+":00":"",lb:`${String(i).padStart(2,"0")}:00`,night:isNight(t+HR/2)}});
   if(range==="year"){
     if(p.demo&&!H.year[statId(p.sensor,m)])H.year[statId(p.sensor,m)]=demoRows(p,m,365);
-    const ds=byDay(H.year[statId(p.sensor,m)]||[],m).filter(d=>d.ok),n=new Date(now);
+    const ds=byDay(joinRows(p,m,H.year),m).filter(d=>d.ok),n=new Date(now);
     return [...Array(12)].map((_,i)=>{const a=+new Date(n.getFullYear(),n.getMonth()-11+i,1),b=+new Date(n.getFullYear(),n.getMonth()-10+i,1),l=ds.filter(d=>d.t>=a&&d.t<b);
       return {v:l.length?l.reduce((s,d)=>s+d.v,0)/l.length:null,ax:f(a,{month:"narrow"}),lb:f(a,{month:"long",year:"numeric"})}});
   }
@@ -595,7 +598,7 @@ function useHaSensors(){
   if(!syncReady)return;let ch=false;
   for(const p of S.plants){if(!String(p.sensor).startsWith("phone_")||!codeOf(p.code))continue;
     const k=Object.keys(S_addr).find(x=>codeOf(S_addr[x])===codeOf(p.code));
-    if(k&&!S.plants.some(q=>q.sensor===k)){p.sensor=k;ch=true}}
+    if(k&&!S.plants.some(q=>q.sensor===k)){p.was=p.sensor;p.sensor=k;ch=true}}
   if(ch)savePlants();
 }
 var S_bt={},S_dev={}; // by sensor key: {b: start time, t: when read, code}, and the paired device for this session
