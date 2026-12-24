@@ -290,7 +290,7 @@ S.plants=LS.get("ph.plants",[]);
 const hasAuth=()=>!!(settings.token||settings.auth);
 const isDemo=()=>settings.demo===true||(settings.demo===null&&!hasAuth());
 const plants=()=>isDemo()?DEMO_PLANTS:S.plants;
-const savePlants=()=>{ if(!LS.set("ph.plants",S.plants)) flash("Storage is full: remove a photo or plant."); pushPlants() };
+const savePlants=()=>{ if(!LS.set("ph.plants",S.plants)) flash("Storage is full: remove a photo or plant."); pushPlants(); mornSync() };
 function flash(m){S.msg=m;render();setTimeout(()=>{if(S.msg===m){S.msg="";render()}},5000)}
 
 /* ---------- readings & status ---------- */
@@ -331,9 +331,10 @@ function fetchStats(ids,days,period,done){
 function ensureHist(){
   if(isDemo()||S.ha!=="online")return;
   const due=k=>Date.now()-(H.at[k]||0)>15*6e4;
-  if(S.view==="home"||S.view==="chat"){
-    const ids=S.plants.flatMap(p=>statIds(p,"illuminance")).filter(id=>due(id));
-    if(ids.length&&fetchStats(ids,8,"hour",(id,r)=>{const o=H.rows[id];H.rows[id]=o&&r.length?o.filter(x=>x.t<r[0].t).concat(r):o||r}))ids.forEach(id=>H.at[id]=Date.now());
+  fetchWeather();
+  if(S.view==="home"||S.view==="chat"||S.view==="settings")for(const [m,n] of [["illuminance",8],["moisture",21]]){
+    const ids=S.plants.flatMap(p=>statIds(p,m)).filter(id=>due(id));
+    if(ids.length&&fetchStats(ids,n,"hour",(id,r)=>{const o=H.rows[id];H.rows[id]=o&&r.length?o.filter(x=>x.t<r[0].t).concat(r):o||r}))ids.forEach(id=>H.at[id]=Date.now());
   }
   const p=S.view==="detail"&&S.plants.find(x=>x.id===S.sel);if(!p)return;
   const k="all "+p.sensor;
@@ -359,6 +360,140 @@ function lightVerdict(p){
   if(a.n<LIGHT_DAYS)return {k:"wait",n:a.n,v:a.v};
   return {k:a.v<L.minLux?"low":L.maxLux&&a.v>L.maxLux?"high":"ok",v:a.v,n:a.n};
 }
+/* ---------- watering forecast, sensor check and weather ---------- */
+const outside=p=>p.out!=null?p.out:/terr?a|balcon|garden|yard|roof/i.test(p.room||"");
+function soilInfo(p){
+  const L=limits(p),r=readingsOf(p)||{},rows=rowsOf(p,"moisture").filter(x=>x.t>Date.now()-21*DAY);
+  // a jump of 6 points or more within 6 hours is a watering (or rain)
+  const jumps=[];for(let i=1;i<rows.length;i++){let lo=rows[i].v;for(let j=i-1;j>=0&&rows[i].t-rows[j].t<=6*HR;j--)lo=Math.min(lo,rows[j].v);
+    if(rows[i].v-lo>=6){if(jumps.length&&rows[i].t-jumps[jumps.length-1].end<=12*HR)jumps[jumps.length-1].end=rows[i].t;else jumps.push({t:rows[i].t,end:rows[i].t})}}
+  // drying speed in points per day, from each dry stretch, the newest counts most
+  const cuts=[-Infinity,...jumps.map(j=>j.end+6*HR)],sp=[];
+  cuts.forEach((a,i)=>{const b=i<jumps.length?jumps[i].t-6*HR:Infinity,q=rows.filter(x=>x.t>=a&&x.t<=b);
+    if(q.length<18||q[q.length-1].t-q[0].t<1.5*DAY)return;
+    const n=q.length,mt=q.reduce((s,x)=>s+x.t,0)/n,mv=q.reduce((s,x)=>s+x.v,0)/n;let u=0,d=0;for(const x of q){u+=(x.t-mt)*(x.v-mv);d+=(x.t-mt)**2}
+    sp.push(-u/d*DAY)});
+  const use=sp.slice(-3),rate=use.length?use.reduce((s,v,i)=>s+Math.max(0,v)*(i+1),0)/use.reduce((s,v,i)=>s+i+1,0):null,v=r.moisture,fresh=v!=null&&r.age<24;
+  const last=Math.max(jumps.length?jumps[jumps.length-1].t:0,p.watered||0);
+  // you said you watered it, a few hours passed, and the sensor saw nothing
+  let deaf=false;if(p.watered&&Date.now()-p.watered>3*HR&&Date.now()-p.watered<3*DAY&&v!=null&&v<L.minMoisture){
+    const b=rows.filter(x=>x.t<p.watered&&x.t>p.watered-12*HR),a=rows.filter(x=>x.t>=p.watered);deaf=b.length>0&&a.length>1&&Math.max(...a.map(x=>x.v))-b[b.length-1].v<3}
+  const air=fresh&&v<=2&&(r.conductivity==null||r.conductivity<=2);
+  let days=null;if(fresh&&v<L.minMoisture)days=0;else if(fresh&&rate!=null)days=rate<.3?99:(v-L.minMoisture)/rate;
+  return {v,rate,last,days,deaf,air,min:L.minMoisture};
+}
+const dayName=n=>n<1?"today":n<2?"tomorrow":n<7?"on "+new Date(addDays(Date.now(),Math.floor(n))).toLocaleDateString("en-GB",{weekday:"long"}):"in about "+Math.round(n)+" days";
+function waterShort(p){const i=soilInfo(p);return i.air||i.deaf?"":i.days==null||i.days===0?"":i.days>14?"No water needed for 2 weeks":"Water "+dayName(i.days)}
+function waterBox(p,box){
+  const i=soilInfo(p),btn=isDemo()?"":`<br><button class="lnk" data-a="watered" data-id="${esc(p.id)}" style="margin-top:8px;font-weight:600">I watered it today</button>`;
+  const seen=i.last?`Last watering ${new Date(i.last).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}. `:"",rn=outside(p)&&rainOn(0);
+  if(i.air)return box("warn","Check the sensor","It reads almost nothing, as if it hangs in the air. Push it into the soil up to its line and press the soil around it."+btn);
+  if(i.deaf)return box("warn","Check the sensor","You watered, but it did not notice. Push it deeper, press the soil around it, or place it closer to the roots."+btn);
+  if(i.days===0)return box("warn","Water it now",`${hv(i.v,"moisture")} now, it needs ${i.min} %. `+(rn?`Rain is likely today (${Math.round(rn)} mm). If rain reaches this pot, you can wait. `:"")+seen+btn);
+  if(i.days==null)return box("","Learning how fast it dries",seen+"I need about 2 days of readings to forecast the next watering."+btn);
+  return box("ok",i.days>14?"No water needed for 2 weeks":"Next watering "+dayName(i.days),`${i.rate>=.3?"It loses about "+(Math.round(i.rate*10)/10)+" points a day. ":"It dries very slowly. "}`+seen+btn);
+}
+/* weather: the daily forecast Home Assistant already has */
+function fetchWeather(){
+  if(!S.wxe||isDemo()||S.ha!=="online"||Date.now()-(S.wxAt||0)<36e5)return;S.wxAt=Date.now();
+  wsCall({type:"call_service",domain:"weather",service:"get_forecasts",service_data:{type:"daily"},target:{entity_id:S.wxe},return_response:true},m=>{
+    const f=m.success&&m.result.response&&m.result.response[S.wxe];if(f){S.wx=f.forecast||[];render()}});
+}
+const wxDay=n=>(S.wx||[]).find(f=>dayStart(+new Date(f.datetime))===addDays(dayStart(Date.now()),n));
+const rainOn=n=>{const f=wxDay(n);return f&&f.precipitation>=3?f.precipitation:0};
+const HOT=36;
+function weatherStrip(){
+  const o=plants().filter(outside);if(!o.length)return "";
+  const out=[];for(const [n,w] of [[0,"today"],[1,"tomorrow"]]){const f=wxDay(n);if(!f)continue;
+    if(rainOn(n))out.push(`🌧 Rain likely ${w}, ${Math.round(f.precipitation)} mm. Plants outside may not need water.`);
+    if(f.temperature>=HOT)out.push(`🔥 Very hot ${w}, ${Math.round(f.temperature)}°. Check the plants outside in the evening.`)}
+  return out.length?`<div class="msg" style="margin:0 0 12px">${out.join("<br>")}</div>`:"";
+}
+
+/* ---------- morning message: one Home Assistant automation, written by this page ---------- */
+const MID="plant_hub_morning";
+const mornPlants=()=>S.plants.filter(p=>p.sensor).map(p=>({n:p.name,e:"sensor."+p.sensor+"_moisture",m:statId(p.sensor,"moisture"),l:statId(p.sensor,"illuminance"),min:limits(p).minMoisture,lmin:limits(p).minLux,lmax:limits(p).maxLux||0,out:outside(p),mv:Math.round((p.moved||0)/1000)}));
+const MTPL=`{%- set ns = namespace(w=[], s=[], up=[], dn=[], x=[], c=[], o=false) -%}
+{%- set wx = (fc.values()|list)[0].forecast if fc is defined and fc else [] -%}
+{%- set td = wx|selectattr('datetime','defined')|list -%}
+{%- set f = namespace(r=0, t=0) -%}
+{%- for d in td if (d.datetime|as_datetime|as_local).date() == now().date() -%}{%- set f.r = d.precipitation|default(0)|float(0) -%}{%- set f.t = d.temperature|default(0)|float(0) -%}{%- endfor -%}
+{%- set stats = st.statistics if st is defined and st else {} -%}
+{%- for p in plants -%}
+{%- set s = states[p.e] -%}{%- set v = states(p.e)|float(-1) -%}
+{%- if p.out -%}{%- set ns.o = true -%}{%- endif -%}
+{%- if s is none or v < 0 or (now() - s.last_reported).total_seconds() > 129600 -%}{%- set ns.x = ns.x + [p.n] -%}
+{%- elif v <= 2 -%}{%- set ns.c = ns.c + [p.n] -%}
+{%- elif v < p.min -%}{%- set ns.w = ns.w + [p.n ~ (' (outside, rain may do it)' if p.out and f.r >= 3 else '')] -%}
+{%- else -%}{%- set q = stats.get(p.m, []) -%}{%- if q|length > 24 and q[-25].mean - q[-1].mean > 0.5 and v - (q[-25].mean - q[-1].mean) < p.min -%}{%- set ns.s = ns.s + [p.n] -%}{%- endif -%}
+{%- endif -%}
+{%- set l = namespace(a=0, c=0) -%}
+{%- for q in stats.get(p.l, []) -%}{%- set t = q.start|as_datetime|as_local if q.start is string else q.start|as_datetime|as_local -%}{%- if 7 <= t.hour < 17 and as_timestamp(t) > p.mv and as_timestamp(t) > as_timestamp(now()) - 604800 -%}{%- set l.a = l.a + q.mean -%}{%- set l.c = l.c + 1 -%}{%- endif -%}{%- endfor -%}
+{%- if l.c >= 30 and l.a / l.c < p.lmin -%}{%- set ns.up = ns.up + [p.n] -%}{%- elif l.c >= 30 and p.lmax > 0 and l.a / l.c > p.lmax -%}{%- set ns.dn = ns.dn + [p.n] -%}{%- endif -%}
+{%- endfor -%}
+{%- set sat = now().weekday() == 5 -%}
+{%- if ns.w %}💧 Water today: {{ ns.w|join(', ') }}.
+{% endif -%}
+{%- if ns.s %}⏳ Water by tomorrow: {{ ns.s|join(', ') }}.
+{% endif -%}
+{%- if ns.c %}🔧 Check the sensor: {{ ns.c|join(', ') }}. It may be loose in the soil.
+{% endif -%}
+{%- if ns.o and f.t >= 36 %}🔥 Very hot today, {{ f.t|round|int }}°. Check the plants outside in the evening.
+{% endif -%}
+{%- if sat and ns.up %}☀️ Move to more sun: {{ ns.up|join(', ') }}.
+{% endif -%}
+{%- if sat and ns.dn %}⛱ Move to more shade: {{ ns.dn|join(', ') }}.
+{% endif -%}
+{%- if sat and ns.x %}📡 No fresh reading: {{ ns.x|join(', ') }}.
+{% endif -%}`;
+function mornConfig(time,phones){
+  const pl=mornPlants(),act=[];
+  if(S.wxe)act.push({action:"weather.get_forecasts",target:{entity_id:S.wxe},data:{type:"daily"},response_variable:"fc",continue_on_error:true});
+  act.push({action:"recorder.get_statistics",data:{start_time:"{{ (now() - timedelta(days=8)).isoformat() }}",statistic_ids:pl.flatMap(p=>[p.m,p.l]),period:"hour",types:["mean"]},response_variable:"st",continue_on_error:true},
+    {variables:{msg:MTPL}},{condition:"template",value_template:"{{ msg|trim != '' }}"});
+  for(const n of phones)act.push({action:"notify."+n,continue_on_error:true,data:{title:"Your plants",message:"{{ msg|trim }}",data:{tag:"plant_hub",clickAction:"https://plants.designhero.shop/",url:"https://plants.designhero.shop/"}}});
+  return {alias:"Plant Hub morning message",description:"Made by Plant Hub. Change it in the app under Settings.",mode:"single",triggers:[{trigger:"time",at:time+":00"}],conditions:[],actions:act,variables:{plants:pl}};
+}
+async function mornApi(method,body){
+  const tok=await getToken(),r=await fetch(haBase()+"/api/config/automation/config/"+MID,{method,headers:{"Authorization":"Bearer "+tok,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  if(r.status===404)return null;if(!r.ok){let t="";try{t=(await r.json()).message}catch(e){}throw new Error(t||"Home Assistant said HTTP "+r.status)}return r.json();
+}
+async function mornLoad(){
+  if(S.mn&&S.mn.busy)return;S.mn=Object.assign(S.mn||{},{busy:true});
+  try{const c=await mornApi("GET");const act=(c&&c.actions)||[];S.mn={on:!!c,cfg:c,time:c?String(c.triggers[0].at).slice(0,5):"08:00",phones:act.filter(a=>/^notify\./.test(a.action||"")).map(a=>a.action.slice(7))}}
+  catch(e){S.mn={err:e.message,time:"08:00",phones:[]}}
+  wsCall({type:"get_services"},m=>{if(m.success){S.mn.all=Object.keys(m.result.notify||{}).filter(k=>k.startsWith("mobile_app_"));render()}});render();
+}
+async function mornSave(){const n=S.mn;if(!n.phones.length){flash("Pick at least one phone.");return}
+  try{const c=mornConfig(n.time,n.phones);await mornApi("POST",c);n.on=true;n.cfg=c;flash("Morning message is on, every day at "+n.time+".")}catch(e){flash("Not saved: "+e.message)}}
+// plants or limits changed: keep the automation in step, only when it exists
+let mornT=null;
+function mornSync(){clearTimeout(mornT);if(isDemo()||S.ha!=="online")return;mornT=setTimeout(async()=>{try{const c=await mornApi("GET");if(!c)return;
+  const ph=c.actions.filter(a=>/^notify\./.test(a.action||"")).map(a=>a.action.slice(7)),n=mornConfig(String(c.triggers[0].at).slice(0,5),ph);
+  if(ph.length&&JSON.stringify(n.variables)!==JSON.stringify(c.variables))await mornApi("POST",n)}catch(e){}},4000)}
+// the same rules as the automation, to show today's text here
+function mornText(sat){
+  const w=[],s=[],up=[],dn=[],x=[],ck=[];for(const p of S.plants.filter(p=>p.sensor)){const i=soilInfo(p),r=readingsOf(p),k=lightVerdict(p).k;
+    if(!r||r.moisture==null||r.age>36)x.push(p.name);else if(r.moisture<=2)ck.push(p.name);else if(i.days===0)w.push(p.name+(outside(p)&&rainOn(0)?" (outside, rain may do it)":""));else if(i.days!=null&&i.days<1)s.push(p.name);
+    if(k==="low")up.push(p.name);if(k==="high")dn.push(p.name)}
+  const f=wxDay(0),o=[];if(w.length)o.push("💧 Water today: "+w.join(", ")+".");if(s.length)o.push("⏳ Water by tomorrow: "+s.join(", ")+".");
+  if(ck.length)o.push("🔧 Check the sensor: "+ck.join(", ")+". It may be loose in the soil.");
+  if(f&&f.temperature>=HOT&&S.plants.some(outside))o.push(`🔥 Very hot today, ${Math.round(f.temperature)}°. Check the plants outside in the evening.`);
+  if(sat){if(up.length)o.push("☀️ Move to more sun: "+up.join(", ")+".");if(dn.length)o.push("⛱ Move to more shade: "+dn.join(", ")+".");if(x.length)o.push("📡 No fresh reading: "+x.join(", ")+".")}
+  return o.join("\n");
+}
+function mornCard(){
+  if(isDemo()||S.ha!=="online")return "";const n=S.mn;
+  const h=`<div class="sect"><div style="font-weight:600;margin-bottom:4px">Morning message</div><div class="note" style="margin-top:0">One message on your phone when a plant needs water. Quiet when all is fine. On Saturdays it also says which plants to move.</div>`;
+  if(!n||n.busy&&!n.time)return h+`<div class="note">Loading…</div></div>`;
+  if(n.err)return h+`<div class="note">Not available: ${esc(n.err)}</div></div>`;
+  const nice=k=>k.replace("mobile_app_","").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase()),t=mornText(false),sa=mornText(true);
+  return h+`<div style="background:var(--card2);border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.5;white-space:pre-line"><b>Your plants</b>\n${esc(t||"Nothing today, all is fine.")}</div>${sa!==t?`<div class="note">On a Saturday:</div><div style="background:var(--card2);border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.5;white-space:pre-line">${esc(sa)}</div>`:""}
+   <label class="f">Send to</label><div class="qc" style="margin-top:0">${(n.all||[]).map(k=>`<button class="${n.phones.includes(k)?"on":""}" data-a="mphone" data-v="${esc(k)}">${esc(nice(k))}</button>`).join("")||"No phone with the Home Assistant app found."}</div>
+   <label class="f">Time</label><input type="time" data-m="time" value="${esc(n.time)}">
+   <button class="btn" data-a="mon">${n.on?"Save changes":"Turn on the morning message"}</button>${n.on?`<button class="btn alt" data-a="mtest">Send it now as a test</button><button class="btn red" data-a="moff">Turn it off</button>`:""}</div>`;
+}
+
 /* ---------- fertilizer advice ---------- */
 // Fertility ranges (µS/cm) follow the open WatchFlower plant database for this same sensor. Products: listed by the shop, prices from late 2026.
 const EC={cactus:[100,1000],succulent:[300,1000],zz:[300,1000],calathea:[350,1000],fern:[350,1500]};
@@ -403,9 +538,10 @@ function verdictBox(p,m){
     return box("ok","Good spot, leave it there",got+need);
   }
   if(m==="conductivity")return feedBox(p,box);
-  const a=avgOver(p,m,7);if(a.v==null)return "";
+  const wb=m==="moisture"?waterBox(p,box):"";if(wb&&soilInfo(p).air)return wb;
+  const a=avgOver(p,m,7);if(a.v==null)return wb;
   const got=`Average ${hv(a.v,m)} over ${a.n} ${a.n===1?"day":"days"}. `;
-  if(m==="moisture")return a.v<L.minMoisture?box("warn","Too dry on average",got+`It likes ${L.minMoisture} to ${L.maxMoisture} %. Water more often.`):a.v>L.maxMoisture?box("warn","Too wet on average",got+`It likes ${L.minMoisture} to ${L.maxMoisture} %. Water less often and check that the pot drains.`):box("ok","Watering is about right",got+`It likes ${L.minMoisture} to ${L.maxMoisture} %.`);
+  if(m==="moisture")return wb+(a.v<L.minMoisture?box("warn","Too dry on average",got+`It likes ${L.minMoisture} to ${L.maxMoisture} %. Water more often.`):a.v>L.maxMoisture?box("warn","Too wet on average",got+`It likes ${L.minMoisture} to ${L.maxMoisture} %. Water less often and check that the pot drains.`):box("ok","Watering is about right",got+`It likes ${L.minMoisture} to ${L.maxMoisture} %.`));
   if(m==="temperature")return a.v>36?box("warn","Too hot on average",got+"Give it more shade or air."):a.v<10?box("warn","Too cold on average",got+"Move it somewhere warmer."):box("ok","Temperature is fine",got);
   return "";
 }
@@ -480,7 +616,9 @@ function statusOf(p){
   if(!r||r.moisture==null) return {lvl:"none",label:"No data",issues:[],r};
   if(r.age>8) return {lvl:"none",label:"No signal",issues:["No signal for "+Math.round(r.age)+" h"],r};
   const issues=[];let lvl="ok";const L=limits(p);
-  if(r.moisture<L.minMoisture){issues.push("Needs water");lvl="bad"}
+  const so=soilInfo(p);
+  if(so.air||so.deaf){issues.push("Check the sensor");lvl="warn"}
+  else if(r.moisture<L.minMoisture){issues.push("Needs water");lvl="bad"}
   if(r.moisture>L.maxMoisture){issues.push("Too wet");if(lvl==="ok")lvl="warn"}
   const lv=lightVerdict(p).k;if(lv==="low"||lv==="high"){issues.push(lv==="low"?"Not enough sun":"Too much sun");if(lvl==="ok")lvl="warn"}
   if(r.temperature!=null&&r.temperature>36){issues.push("Too hot");if(lvl==="ok")lvl="warn"}
@@ -588,6 +726,7 @@ function blink(key){
 }
 function ingest(states){
   for(const st of states){
+    if(!S.wxe&&st.entity_id.startsWith("weather."))S.wxe=st.entity_id;
     const m=/^sensor\.(.+)_(moisture|temperature|illuminance|conductivity|battery)$/.exec(st.entity_id);
     if(!m) continue;
     (S.sensors[m[1]]=S.sensors[m[1]]||{})[m[2]]={state:st.state,updated:st.last_updated};
@@ -725,7 +864,7 @@ function roomChips(list){
 function plantCard(p,s){
   const r=s.r||{};
   const chips=s.issues.length?s.issues.map(i=>`<span class="chip ${s.lvl}">${esc(i)}</span>`).join(""):(s.lvl==="ok"?`<span class="chip ok">Happy</span>`:`<span class="chip">${esc(s.label)}</span>`);
-  return `<button class="card" data-a="open" data-id="${esc(p.id)}">${photoBox(p)}<div class="b"><div class="nm">${esc(p.name)}</div><div class="sp">${esc(p.species||"")}</div><div class="chips">${chips}</div><div class="rd">💧 ${fmt(r.moisture,"%")} &nbsp; ${isNight()?"🌙":"☀️"} ${r.illuminance==null?"–":Math.round(r.illuminance)+" lx"} &nbsp; 🌡 ${fmt(r.temperature,"°")}</div></div></button>`;
+  return `<button class="card" data-a="open" data-id="${esc(p.id)}">${photoBox(p)}<div class="b"><div class="nm">${esc(p.name)}</div><div class="sp">${esc(p.species||"")}</div><div class="chips">${chips}</div><div class="rd">💧 ${fmt(r.moisture,"%")} &nbsp; ${isNight()?"🌙":"☀️"} ${r.illuminance==null?"–":Math.round(r.illuminance)+" lx"} &nbsp; 🌡 ${fmt(r.temperature,"°")}</div>${waterShort(p)?`<div class="rd">${waterShort(p)}</div>`:""}</div></button>`;
 }
 function vHome(){
   const all=plants().map(p=>({p,s:statusOf(p)})).sort((a,b)=>rank[a.s.lvl]-rank[b.s.lvl]||a.p.name.localeCompare(b.p.name));
@@ -746,7 +885,7 @@ function vHome(){
   }
   const empty=!list.length?`<div class="empty"><b style="color:#fff;font-size:18px">No plants yet</b><br>${S.ha==="online"?(freeSensors().length?"Tap + to add a plant to one of your "+freeSensors().length+" sensors.":"Home Assistant is connected but no plant sensor was found yet."):"Tap the gear and sign in with Home Assistant, or switch on Demo mode to look around."}<br><br>${!isDemo()&&!hasAuth()?`<button class="btn" data-a="login" style="max-width:320px;margin:0 auto">Sign in with Home Assistant</button>`:""}</div>`:"";
   return `<div class="top"><h1>Plants</h1><button class="icbtn" data-a="settings" aria-label="Settings">${ico.gear}</button></div>
-   <div class="sub">${statusPill()}</div>${chipsRow}${banner}${body}${empty}
+   <div class="sub">${statusPill()}</div>${chipsRow}${banner}${weatherStrip()}${body}${empty}
    ${isDemo()?"":`<button class="fab" data-a="add" aria-label="Add plant">${ico.plus}</button>`}`;
 }
 function statusPill(){
@@ -768,6 +907,7 @@ function careCard(p){
 function todoFor(p,s){
   const c=careFor(p),out=[];
   if(s.issues.includes("Needs water"))out.push("<b>Water now.</b> "+esc(c.water.split(". ")[0].replace(/\.$/,""))+".");
+  if(s.issues.includes("Check the sensor"))out.push("<b>Check the sensor.</b> Its soil reading looks wrong. See the Soil tab below.");
   if(s.issues.includes("Too wet"))out.push("<b>Too wet.</b> Hold off watering, make sure the pot drains, and let the soil dry out.");
   if(s.issues.includes("Not enough sun"))out.push("<b>Move it to a brighter spot.</b> "+esc(c.light.split(". ")[0].replace(/\.$/,""))+".");
   if(s.issues.includes("Too much sun"))out.push("<b>Move it to more shade.</b> "+esc(c.light.split(". ")[0].replace(/\.$/,""))+".");
@@ -804,6 +944,7 @@ function vDetail(){
      <label class="f">Species</label><input data-f="species" data-id="${esc(p.id)}" list="names" value="${esc(p.species||"")}">
      <label class="f">Plant type (sets the care advice)</label>${typeSelect(careFor(p).type,`data-f="ctype" data-id="${esc(p.id)}"`)}
      <label class="f">Room</label><input data-f="room" data-id="${esc(p.id)}" value="${esc(p.room||"")}">${roomQuick(p.room,"detail")}
+     <label class="f">Where it stands (for rain and heat tips)</label><div class="qc" style="margin-top:0">${[["","Inside"],["1","Outside"]].map(([v,t])=>`<button class="${outside(p)===!!v?"on":""}" data-a="out" data-id="${esc(p.id)}" data-v="${v}">${t}</button>`).join("")}</div>
      <label class="f">Flag "needs water" below: <b id="vm">${L.minMoisture}</b>%</label><input type="range" min="0" max="80" value="${L.minMoisture}" data-f="minMoisture" data-id="${esc(p.id)}">
      <label class="f">Flag "not enough sun" when the daylight average is below: <b id="vl">${L.minLux}</b> lx</label><input type="range" min="0" max="20000" step="100" value="${L.minLux}" data-f="minLux" data-id="${esc(p.id)}">
      <label class="f">Flag "too much sun" when the daylight average is above: <b id="vx">${L.maxLux||"never"}</b></label><input type="range" min="0" max="60000" step="1000" value="${L.maxLux}" data-f="maxLux" data-id="${esc(p.id)}">
@@ -848,6 +989,7 @@ function vSettings(){
    <details style="margin-top:10px"><summary class="note" style="cursor:pointer">Advanced: use an access token instead</summary>
    <label class="f">Long-lived access token</label><input data-s="token" type="password" autocomplete="off" placeholder="Paste token" value="${esc(settings.token)}">
    <button class="btn alt" data-a="connect">Save and connect</button></details></div>
+  ${mornCard()}
   <div class="sect"><div style="font-weight:600;margin-bottom:4px">Demo mode</div><div class="note" style="margin-top:0">Shows ten example plants with made-up readings.</div>
    <button class="btn alt" data-a="demo">${isDemo()?"Switch demo off":"Switch demo on"}</button></div>
   <div class="sect"><div style="font-weight:600;margin-bottom:4px">Plant identification</div>
@@ -863,10 +1005,11 @@ const SPROUT=(sz,mood)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 100 100"
 const CH={get:k=>LS.get("ph.chat",{})[k]||[],set:(k,v)=>{const a=LS.get("ph.chat",{});a[k]=v.slice(-40);LS.set("ph.chat",a)}};
 function plantFacts(p){
   const s=statusOf(p),r=s.r||{},L=limits(p),c=careFor(p),lv=lightVerdict(p);
-  return {name:p.name,species:p.species||"",room:p.room||"",type:c.label,status:s.lvl==="ok"?"happy":s.issues.join(", "),now:isNight()?"night, so low light right now is normal":"day",
+  const so=soilInfo(p);return {name:p.name,species:p.species||"",room:p.room||"",type:c.label,status:s.lvl==="ok"?"happy":s.issues.join(", "),now:isNight()?"night, so low light right now is normal":"day",
     daylight_average_lux:{last_7_days:lv.v==null?null:Math.round(lv.v),days_measured:lv.n,verdict:{wait:"not enough days measured yet",low:"not enough sun in this spot",high:"too much sun in this spot",ok:"good spot"}[lv.k]},
     readings:{moisture_pct:r.moisture,light_lux:r.illuminance,temperature_c:r.temperature,fertility_uscm:r.conductivity,battery_pct:r.battery},
     limits:{needs_water_below:L.minMoisture,too_wet_above:L.maxMoisture,daylight_average_min_lux:L.minLux,daylight_average_max_lux:L.maxLux||null},care:{water:c.water,light:c.light,soil:c.soil,feed:c.feed},
+    watering:{forecast:so.air||so.deaf?"sensor looks badly placed, soil reading not reliable":so.days==null?"still learning how fast it dries":so.days===0?"needs water now":"next watering "+(so.days>14?"in more than 2 weeks":dayName(so.days)),last_watering:so.last?new Date(so.last).toDateString():null,outside:outside(p),rain_mm_today:rainOn(0)||null},
     fertilizer:{use:FEED[feedKey(p)].t,how:FEED[feedKey(p)].how,range_uscm:ecRange(p),verdict:{high:"too much, do not feed",fed:"fed recently, wait",low:"time to fertilize",ok:"enough",wait:"cannot judge, soil too dry or no moist reading yet"}[feedVerdict(p).k]}};
 }
 function offlineReply(p,q){
@@ -1121,7 +1264,7 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("[data-a]");if(!t)return;const a=t.dataset.a,id=t.dataset.id;
   if(a==="open"){S.sel=id;S.view="detail";S.identify=null;S.hsel=null;scrollTo(0,0)}
   else if(a==="home"){S.view="home";S.identify=null}
-  else if(a==="settings"){S.view="settings"}
+  else if(a==="settings"){S.view="settings";S.mn=null;if(!isDemo()&&S.ha==="online")mornLoad()}
   else if(a==="add"){S.addSensor=null;S.btc=null;S.btmsg="";S.view="add"}
   else if(a==="btpick"){const p=id&&S.plants.find(x=>x.id===id),v=t.dataset.v;if(p){p.code=v;savePlants();useHaSensors()}else if(S.btc){S.btc.code=v;S.btc.guessed=false;if(btCode())return}}
   else if(a==="btnew"){if(!btCode())btTry(c=>btUse(c,c.key));return}
@@ -1138,6 +1281,12 @@ document.addEventListener("click",e=>{
   else if(a==="hsel"){S.hsel=S.hsel===+t.dataset.i?null:+t.dataset.i}
   else if(a==="htab"){S.htab=!S.htab}
   else if(a==="fed"){const p=S.plants.find(x=>x.id===id);if(p){p.fed=Date.now();savePlants();flash("Noted. I will count from today.")}}
+  else if(a==="watered"){const p=S.plants.find(x=>x.id===id);if(p){p.watered=Date.now();savePlants();flash("Noted. If the sensor does not notice within a few hours, I will tell you.")}}
+  else if(a==="out"){const p=S.plants.find(x=>x.id===id);if(p){p.out=!!t.dataset.v;savePlants()}}
+  else if(a==="mphone"){const l=S.mn.phones,v=t.dataset.v;S.mn.phones=l.includes(v)?l.filter(x=>x!==v):[...l,v]}
+  else if(a==="mon"){mornSave();return}
+  else if(a==="moff"){mornApi("DELETE").then(()=>{S.mn.on=false;flash("Morning message is off.")}).catch(e=>flash("Not changed: "+e.message));return}
+  else if(a==="mtest"){wsCall({type:"call_service",domain:"automation",service:"trigger",target:{entity_id:S.mnId||"automation.plant_hub_morning_message"},service_data:{skip_condition:true}},m=>flash(m.success?(mornText(new Date().getDay()===6)?"Sent. Look at your phone.":"All is fine today, so there is nothing to send."):"Not sent: "+((m.error&&m.error.message)||"")));return}
   else if(a==="moved"){const p=S.plants.find(x=>x.id===id);if(p){p.moved=Date.now();savePlants();flash("New average starts tomorrow.")}}
   else if(a==="chat"){S.sel=id||null;S.view="chat";scrollTo(0,0)}
   else if(a==="chatcam"){pickPhoto(d=>{S.chatImg=d;render()},true);return}
@@ -1183,6 +1332,7 @@ document.addEventListener("input",e=>{
     if(t.dataset.f==="minLux")document.getElementById("vl").textContent=t.value;
     if(t.dataset.f==="maxLux")document.getElementById("vx").textContent=+t.value||"never";
     clearTimeout(S._sv);S._sv=setTimeout(savePlants,400)}
+  else if(t.dataset.m==="time"){if(S.mn&&t.value)S.mn.time=t.value}
   else if(t.dataset.c==="draft"){S.draft=t.value}
   else if(t.dataset.c==="btcode"){if(S.btc){S.btc.code=t.value;S.btc.guessed=false}}
   else if(t.dataset.s){settings[t.dataset.s]=t.value.trim();saveSettings()}
