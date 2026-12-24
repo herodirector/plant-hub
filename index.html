@@ -92,6 +92,7 @@ textarea{font:inherit;color:var(--txt);background:var(--card2);border:1px solid 
 .attr{font-size:11px;color:var(--faint);margin:10px 4px 0;line-height:1.4}
 .empty{text-align:center;color:var(--dim);padding:48px 16px;line-height:1.5}
 input[type=range]{padding:0;height:28px;accent-color:var(--blue);background:none;border:0}
+.hc text{fill:#AEAEB2}.hc rect[data-a]{cursor:pointer}
 </style>
 </head>
 <body>
@@ -241,6 +242,8 @@ const NOTES={
  "licuala-grandis":"The pleated fans scorch in direct afternoon sun and tear in wind. Loves humidity and a sheltered spot.",
  "acanthocereus":"Night-blooming cereus type with big white flowers. Gives long arching stems, so give it room to sprawl."
 };
+// Daylight average above which a plant type gets too much sun. Types not listed take full sun. General guidance, adjustable per plant.
+const MAXLUX={zz:20000,ficus:40000,palm:30000,aroid:15000,fern:10000,bamboo:40000,orchid:20000,calathea:10000,dracaena:20000,generic:30000};
 function careFor(p){
   const text=((p.species||"")+" "+(p.name||"")+" "+(p.key||"")).toLowerCase().replace(/-/g," ");
   let t=p.ctype&&TYPES[p.ctype]?p.ctype:null, known=!!t;
@@ -248,7 +251,7 @@ function careFor(p){
   if(!t)t="generic";
   return Object.assign({},TYPES[t],{type:t,known,note:NOTES[p.key]||""});
 }
-const limits=p=>{const c=careFor(p);return {minMoisture:p.minMoisture!=null?p.minMoisture:c.minMoisture,maxMoisture:p.maxMoisture!=null?p.maxMoisture:c.maxMoisture,minLux:p.minLux!=null?p.minLux:c.minLux}};
+const limits=p=>{const c=careFor(p);return {minMoisture:p.minMoisture!=null?p.minMoisture:c.minMoisture,maxMoisture:p.maxMoisture!=null?p.maxMoisture:c.maxMoisture,minLux:p.minLux!=null?p.minLux:c.minLux,maxLux:p.maxLux!=null?p.maxLux:MAXLUX[c.type]||0}};
 const ROOM_SUGGEST=["Office","Living room","Bedroom","Kitchen","Ground floor","First floor","Second floor","Front terrace","Bedroom terrace","Garden"];
 const roomsInUse=()=>[...new Set(plants().map(p=>(p.room||"").trim()).filter(Boolean))];
 const roomOrder=r=>{const i=ROOM_SUGGEST.indexOf(r);return i<0?99:i};
@@ -291,9 +294,145 @@ const savePlants=()=>{ if(!LS.set("ph.plants",S.plants)) flash("Storage is full:
 function flash(m){S.msg=m;render();setTimeout(()=>{if(S.msg===m){S.msg="";render()}},5000)}
 
 /* ---------- readings & status ---------- */
-const daytime=()=>{const h=new Date().getHours();return h>=9&&h<=16};
+/* ---------- day, night and history ---------- */
+// The live reading says how it is right now. The verdict on the spot only uses averages over daylight hours.
+const geo=()=>{const g=S.geo||LS.get("ph.geo",null);
+  return g&&Math.abs(g.lon/15+new Date().getTimezoneOffset()/60)<=3.5?g:null}; // a home location far from this clock is a wrong setting
+function sunAlt(t){
+  const g=geo();
+  if(!g){const d=new Date(t);return 60*Math.sin((d.getHours()+d.getMinutes()/60-6)/12*Math.PI)}
+  const R=Math.PI/180,d=t/864e5-10957.5,a=(357.529+.98560028*d)*R,l=(280.459+.98564736*d+1.915*Math.sin(a)+.02*Math.sin(2*a))*R,e=23.439*R;
+  const ra=Math.atan2(Math.cos(e)*Math.sin(l),Math.cos(l)),dec=Math.asin(Math.sin(e)*Math.sin(l));
+  const h=((18.697374558+24.06570982441908*d)*15+g.lon)*R-ra,f=g.lat*R;
+  return Math.asin(Math.sin(f)*Math.sin(dec)+Math.cos(f)*Math.cos(dec)*Math.cos(h))/R;
+}
+const isNight=(t=Date.now())=>sunAlt(t)<-.83;
+const HM={illuminance:["Light"," lx"],moisture:["Soil"," %"],temperature:["Temperature"," °C"],conductivity:["Fertility"," µS/cm"]};
+const HR=36e5,DAY=864e5,dayStart=t=>new Date(t).setHours(0,0,0,0),addDays=(t,n)=>{const d=new Date(t);d.setDate(d.getDate()+n);return +d};
+const statId=(key,m)=>(key.startsWith("phone_")?"plant_hub:":"sensor.")+key+"_"+m;
+const hv=(v,m)=>v==null?"–":(m==="temperature"?Math.round(v*10)/10:Math.round(v).toLocaleString("en-US"))+HM[m][1];
+let H={rows:{},year:{},at:{}}; // rows: hourly averages by statistic id, at: when each request went out
+function demoRows(p,m,days){
+  const D=p.demo,base={illuminance:D.illuminance,moisture:D.moisture,temperature:D.temperature,conductivity:D.conductivity}[m],out=[],end=Math.floor(Date.now()/HR)*HR;
+  for(let t=end-days*DAY;t<end;t+=HR){const h=new Date(t).getHours(),n=Math.floor(t/DAY),w=1+.25*Math.sin(n*2.4+p.id.length+base);
+    out.push({t,v:m==="illuminance"?Math.max(0,base*1.57*Math.sin(Math.max(0,sunAlt(t+HR/2))/70*Math.PI/2)*w):m==="moisture"?base+8-(n%5)*4-h/12:m==="temperature"?base-2+3*Math.sin((h-9)/24*2*Math.PI)+w:base*(.9+.1*w)})}
+  return out;
+}
+const rowsOf=(p,m)=>{const id=statId(p.sensor,m);if(p.demo&&!H.rows[id])H.rows[id]=demoRows(p,m,31);return H.rows[id]||[]};
+function fetchStats(ids,days,period,done){
+  return wsCall({type:"recorder/statistics_during_period",start_time:new Date(addDays(dayStart(Date.now()),-days)).toISOString(),statistic_ids:ids,period,types:["mean"]},m=>{
+    if(!m.success){H.err=(m.error&&m.error.message)||"no answer";render();return}
+    H.err="";for(const id of ids)done(id,(m.result[id]||[]).filter(x=>x.mean!=null).map(x=>({t:+new Date(x.start),v:x.mean})));
+    render()});
+}
+function ensureHist(){
+  if(isDemo()||S.ha!=="online")return;
+  const due=k=>Date.now()-(H.at[k]||0)>15*6e4;
+  if(S.view==="home"||S.view==="chat"){
+    const ids=S.plants.map(p=>statId(p.sensor,"illuminance")).filter(id=>due(id));
+    if(ids.length&&fetchStats(ids,8,"hour",(id,r)=>{const o=H.rows[id];H.rows[id]=o&&r.length?o.filter(x=>x.t<r[0].t).concat(r):o||r}))ids.forEach(id=>H.at[id]=Date.now());
+  }
+  const p=S.view==="detail"&&S.plants.find(x=>x.id===S.sel);if(!p)return;
+  const k="all "+p.sensor;
+  if(due(k)&&fetchStats(Object.keys(HM).map(m=>statId(p.sensor,m)),31,"hour",(id,r)=>{H.rows[id]=r}))H.at[k]=Date.now();
+  const m=S.hm||"illuminance",id=statId(p.sensor,m),y="year "+id;
+  if(S.hr==="year"&&due(y)&&fetchStats([id],365,m==="illuminance"?"hour":"day",(id,r)=>{H.year[id]=r}))H.at[y]=Date.now();
+}
+// One value per local day. Light counts daylight hours only, and a day needs most of them measured to count for a verdict.
+function byDay(rows,m){
+  const o={};for(const x of rows){if(m==="illuminance"&&sunAlt(x.t+HR/2)<=0)continue;const d=dayStart(x.t);(o[d]=o[d]||{t:d,s:0,n:0});o[d].s+=x.v;o[d].n++}
+  const today=dayStart(Date.now());
+  return Object.values(o).sort((a,b)=>a.t-b.t).map(d=>{let ok=true;
+    if(m==="illuminance"){let want=0;for(let i=0;i<24;i++)if(sunAlt(d.t+i*HR+HR/2)>0)want++;ok=d.n>=want*.7&&(d.t<today||isNight())}
+    return {t:d.t,v:d.s/d.n,ok}});
+}
+function avgOver(p,m,days){
+  const from=Math.max(addDays(dayStart(Date.now()),-days),p.moved?addDays(dayStart(p.moved),1):0),l=byDay(rowsOf(p,m),m).filter(d=>d.ok&&d.t>=from).slice(-days);
+  return {n:l.length,v:l.length?l.reduce((a,d)=>a+d.v,0)/l.length:null};
+}
+const LIGHT_DAYS=3;
+function lightVerdict(p){
+  const a=avgOver(p,"illuminance",7),L=limits(p);
+  if(a.n<LIGHT_DAYS)return {k:"wait",n:a.n,v:a.v};
+  return {k:a.v<L.minLux?"low":L.maxLux&&a.v>L.maxLux?"high":"ok",v:a.v,n:a.n};
+}
+function verdictBox(p,m){
+  const L=limits(p),box=(c,t,d)=>`<div class="banner ${c}" style="margin:12px 0 0;border-radius:16px"><div><div class="n" style="font-size:17px">${t}</div><div class="d">${d}</div></div></div>`;
+  if(m==="illuminance"){
+    const j=lightVerdict(p),need=`It needs ${hv(L.minLux,m)}${L.maxLux?" to "+hv(L.maxLux,m):" or more"}.`,got=`Its daylight average is ${hv(j.v,m)} over ${j.n} days. `;
+    const mv=isDemo()?"":`<br><button class="lnk" data-a="moved" data-id="${esc(p.id)}" style="margin-top:8px;font-weight:600">I moved it, start a new average</button>`;
+    if(j.k==="wait")return box("",`${j.n} of ${LIGHT_DAYS} days measured`,p.moved&&Date.now()-p.moved<7*DAY?"You moved it, so the average starts again. I will tell you if the new spot is right.":"I need a few full days before I judge this spot.");
+    if(j.k==="low")return box("warn","Not enough sun here, move it",got+need+" Put it somewhere brighter."+mv);
+    if(j.k==="high")return box("warn","Too much sun here, move it",got+need+" Put it somewhere with more shade."+mv);
+    return box("ok","Good spot, leave it there",got+need);
+  }
+  const a=avgOver(p,m,7);if(a.v==null)return "";
+  const got=`Average ${hv(a.v,m)} over ${a.n} ${a.n===1?"day":"days"}. `;
+  if(m==="moisture")return a.v<L.minMoisture?box("warn","Too dry on average",got+`It likes ${L.minMoisture} to ${L.maxMoisture} %. Water more often.`):a.v>L.maxMoisture?box("warn","Too wet on average",got+`It likes ${L.minMoisture} to ${L.maxMoisture} %. Water less often and check that the pot drains.`):box("ok","Watering is about right",got+`It likes ${L.minMoisture} to ${L.maxMoisture} %.`);
+  if(m==="temperature")return a.v>36?box("warn","Too hot on average",got+"Give it more shade or air."):a.v<10?box("warn","Too cold on average",got+"Move it somewhere warmer."):box("ok","Temperature is fine",got);
+  return "";
+}
+function lightNow(p,r){
+  if(r.illuminance==null)return "";
+  const s=S.sensors[p.sensor],u=s&&s.illuminance?+new Date(s.illuminance.updated):Date.now(),old=p.sensor.startsWith("phone_")&&Date.now()-u>HR,t=old?u:Date.now(),L=limits(p),alt=sunAlt(t),v=hv(r.illuminance,"illuminance");
+  const when=old?"Last read "+agoText(p.sensor)+": ":"Right now: ";
+  if(isNight(t))return `🌙 ${when}night, ${v}. ${r.illuminance>50?"That is lamp light.":"Dark is normal, plants rest at night."}`;
+  if(alt<10)return `🌅 ${when}${v}. The sun is low, so weak light is normal.`;
+  return `☀️ ${when}${v}, ${r.illuminance<L.minLux?"low for this plant":L.maxLux&&r.illuminance>L.maxLux?"strong for this plant":"enough for this plant"}. One moment only, the average below decides.`;
+}
+/* chart: one metric at a time, tap a bar or point to read it */
+const RANGES=[["day","Today"],["week","7 days"],["month","30 days"],["year","12 months"]];
+function histSlots(p,m,range){
+  const now=Date.now(),t0=dayStart(now),rows=rowsOf(p,m),f=(t,o)=>new Date(t).toLocaleDateString("en-GB",o);
+  if(range==="day")return [...Array(24)].map((_,i)=>{const t=t0+i*HR,x=rows.find(q=>q.t===Math.floor(t/HR)*HR);return {v:x?x.v:null,ax:i%6===0?String(i).padStart(2,"0")+":00":"",lb:`${String(i).padStart(2,"0")}:00`,night:isNight(t+HR/2)}});
+  if(range==="year"){
+    if(p.demo&&!H.year[statId(p.sensor,m)])H.year[statId(p.sensor,m)]=demoRows(p,m,365);
+    const ds=byDay(H.year[statId(p.sensor,m)]||[],m).filter(d=>d.ok),n=new Date(now);
+    return [...Array(12)].map((_,i)=>{const a=+new Date(n.getFullYear(),n.getMonth()-11+i,1),b=+new Date(n.getFullYear(),n.getMonth()-10+i,1),l=ds.filter(d=>d.t>=a&&d.t<b);
+      return {v:l.length?l.reduce((s,d)=>s+d.v,0)/l.length:null,ax:f(a,{month:"narrow"}),lb:f(a,{month:"long",year:"numeric"})}});
+  }
+  const N=range==="week"?7:30,ds=byDay(rows,m);
+  return [...Array(N)].map((_,i)=>{const t=addDays(t0,i-N+1),x=ds.find(d=>d.t===t);return {v:x?x.v:null,part:x&&!x.ok,ax:N===7?f(t,{weekday:"short"}):(N-1-i)%7===0?f(t,{day:"numeric",month:"short"}):"",lb:f(t,{weekday:"short",day:"numeric",month:"short"})}});
+}
+function histChart(p,m,range){
+  const sl=histSlots(p,m,range),vs=sl.filter(s=>s.v!=null).map(s=>s.v),L=limits(p);
+  if(!vs.length)return `<div class="note" style="padding:28px 0;text-align:center">${H.err?"Could not load the history: "+esc(H.err):"Nothing measured in this period yet."}</div>`;
+  const W=340,HT=170,x0=44,x1=334,y0=140,y1=12,bars=m==="illuminance",refs=m==="illuminance"&&range!=="day"?[["min",L.minLux],["max",L.maxLux]]:m==="moisture"?[["min",L.minMoisture],["max",L.maxMoisture]]:[];
+  let hi=Math.max(...vs,...refs.filter(r=>r[1]&&(r[0]==="min"||m==="moisture")).map(r=>r[1]))*1.08||1,lo=0;
+  if(m==="temperature"){lo=Math.floor((Math.min(...vs)-1)/5)*5}
+  const raw=(hi-lo)/3,mag=10**Math.floor(Math.log10(raw)),st=[1,2,5,10].map(k=>k*mag).find(k=>k>=raw);hi=lo+Math.ceil((hi-lo)/st)*st;
+  const y=v=>y0-(v-lo)/(hi-lo)*(y0-y1),bw=(x1-x0)/sl.length,cx=i=>x0+bw*(i+.5),w=Math.min(24,Math.max(2,bw-2)),sel=S.hsel!=null&&sl[S.hsel]&&sl[S.hsel].v!=null?S.hsel:null;
+  let g="";
+  if(range==="day")sl.forEach((s,i)=>{if(s.night)g+=`<rect x="${x0+bw*i}" y="${y1}" width="${bw+.3}" height="${y0-y1}" fill="#26262B"/>`});
+  for(let v=lo;v<=hi+st/9;v+=st)g+=`<line x1="${x0}" x2="${x1}" y1="${y(v)}" y2="${y(v)}" stroke="#38383A"/><text x="${x0-6}" y="${y(v)+4}" text-anchor="end">${hi>=1e4?(v/1e3)+(v?"K":""):Math.round(v*10)/10}</text>`;
+  if(bars)sl.forEach((s,i)=>{if(s.v==null)return;const yy=Math.min(y(s.v),y0-1),r=Math.min(4,w/2,y0-yy);g+=`<path d="M${cx(i)-w/2} ${y0}V${yy+r}q0 ${-r} ${r} ${-r}h${w-2*r}q${r} 0 ${r} ${r}V${y0}Z" fill="#0A84FF" opacity="${sel!=null&&sel!==i?.45:s.part?.6:1}"/>`});
+  else{let d="",on=false;sl.forEach((s,i)=>{if(s.v==null){on=false;return}d+=(on?"L":"M")+cx(i)+" "+y(s.v);on=true});
+    g+=`<path d="${d}" fill="none" stroke="#0A84FF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    sl.forEach((s,i)=>{const alone=s.v!=null&&(!sl[i-1]||sl[i-1].v==null)&&(!sl[i+1]||sl[i+1].v==null);if(alone||i===sel)g+=`<circle cx="${cx(i)}" cy="${y(s.v)}" r="4.5" fill="#0A84FF" stroke="#1C1C1E" stroke-width="2"/>`})}
+  for(const [n,v] of refs)if(v&&v<=hi&&v>=lo)g+=`<line x1="${x0}" x2="${x1}" y1="${y(v)}" y2="${y(v)}" stroke="#AEAEB2" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${x1}" y="${y(v)-5}" text-anchor="end" stroke="#1C1C1E" stroke-width="3" paint-order="stroke" style="fill:#E5E5EA">${n} ${v.toLocaleString("en-US")}</text>`;
+  sl.forEach((s,i)=>{if(s.ax){const e=range==="month"&&i===sl.length-1;g+=`<text x="${e?x1:cx(i)}" y="${y0+18}" text-anchor="${e?"end":"middle"}">${s.ax}</text>`};
+    g+=`<rect x="${x0+bw*i}" y="0" width="${bw}" height="${HT}" fill="transparent" data-a="hsel" data-i="${i}"><title>${s.lb}: ${hv(s.v,m)}</title></rect>`});
+  const s=sel!=null?sl[sel]:null;
+  const cap=s?`<b style="color:#fff">${hv(s.v,m)}</b> · ${s.lb}${s.part?" (day not complete)":""}`:range==="day"?"Hour by hour, grey is night. Tap to read a value.":(m==="illuminance"?"Daylight average per ":"Average per ")+(range==="year"?"month":"day")+". Tap to read a value.";
+  const tab=S.htab?`<table style="width:100%;font-size:14px;border-collapse:collapse;margin-top:8px">${sl.filter(s=>s.v!=null).reverse().map(s=>`<tr><td style="padding:5px 0;color:var(--dim)">${s.lb}</td><td style="text-align:right">${hv(s.v,m)}</td></tr>`).join("")}</table>`:"";
+  return `<div class="note" style="margin:12px 0 4px">${cap}</div><svg viewBox="0 0 ${W} ${HT}" role="img" aria-label="${HM[m][0]} history" style="width:100%;max-width:640px;display:block;margin:auto;font-size:11px" class="hc">${g}</svg><button class="lnk" data-a="htab" style="font-size:14px;padding:8px 0">${S.htab?"Hide the numbers":"Show as numbers"}</button>${tab}`;
+}
+function histCard(p,r){
+  const m=S.hm||"illuminance",range=S.hr||"week",phone=!p.demo&&p.sensor.startsWith("phone_");
+  const td=byDay(rowsOf(p,m),m).find(d=>d.t===dayStart(Date.now())),w=avgOver(p,m,7),mo=avgOver(p,m,30);
+  const tile=(t,v,n)=>`<div style="background:var(--card2);border-radius:14px;padding:10px 12px;min-width:0"><div class="note" style="margin:0;font-size:12px">${t}</div><div style="font-size:17px;font-weight:700;overflow-wrap:anywhere">${v}</div><div class="note" style="margin:0;font-size:11px">${n}</div></div>`;
+  const days=n=>n?n+(n===1?" day":" days")+" measured":"no full day yet",b=S.hb;
+  const seg=(l,cur,a)=>`<div class="qc">${l.map(([k,t])=>`<button class="${k===cur?"on":""}" data-a="${a}" data-v="${k}">${t}</button>`).join("")}</div>`;
+  const read=!phone?"":b&&b.id===p.id?`<div class="msg">${esc(b.t)}</div>`:`<button class="btn alt" data-a="histread" data-id="${esc(p.id)}">${p.hl?"Get new history from the sensor":"Get the history stored in the sensor"}</button><div class="note">${btProblem()?"Open Plant Hub in Chrome on Android to do this.":"This sensor saves a reading every hour by itself. Hold the phone next to it, the first time takes a few minutes."}${p.hl?" Last history: "+new Date(p.hl*1000).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+".":""}</div>`;
+  return `<div class="sect"><div style="font-weight:700;font-size:18px">Averages and history</div>
+   ${seg(Object.keys(HM).map(k=>[k,HM[k][0]]),m,"hm")}
+   ${verdictBox(p,m)}
+   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px">${tile("Today",hv(td?td.v:null,m),td&&!(m==="illuminance"&&isNight())?"so far":td?"daylight hours":"nothing yet")}${tile("7 days",hv(w.v,m),days(w.n))}${tile("30 days",hv(mo.v,m),days(mo.n))}</div>
+   ${seg(RANGES,range,"hr")}
+   ${histChart(p,m,range)}${read}</div>`;
+}
 function readingsOf(p){
-  if(p.demo) return {moisture:p.demo.moisture,temperature:p.demo.temperature,illuminance:p.demo.illuminance,conductivity:p.demo.conductivity,battery:p.demo.battery,age:0};
+  if(p.demo) return {moisture:p.demo.moisture,temperature:p.demo.temperature,illuminance:isNight()?0:p.demo.illuminance,conductivity:p.demo.conductivity,battery:p.demo.battery,age:0};
   const s=S.sensors[p.sensor]; if(!s) return null;
   const num=k=>{const v=s[k];return v&&v.state!=="unavailable"&&v.state!=="unknown"&&!isNaN(+v.state)?+v.state:null};
   const ages=Object.values(s).map(v=>(Date.now()-new Date(v.updated).getTime())/36e5);
@@ -306,7 +445,7 @@ function statusOf(p){
   const issues=[];let lvl="ok";const L=limits(p);
   if(r.moisture<L.minMoisture){issues.push("Needs water");lvl="bad"}
   if(r.moisture>L.maxMoisture){issues.push("Too wet");if(lvl==="ok")lvl="warn"}
-  if(r.illuminance!=null&&daytime()&&r.illuminance<L.minLux){issues.push("Too dark");if(lvl==="ok")lvl="warn"}
+  const lv=lightVerdict(p).k;if(lv==="low"||lv==="high"){issues.push(lv==="low"?"Not enough sun":"Too much sun");if(lvl==="ok")lvl="warn"}
   if(r.temperature!=null&&r.temperature>36){issues.push("Too hot");if(lvl==="ok")lvl="warn"}
   if(r.temperature!=null&&r.temperature<10){issues.push("Too cold");if(lvl==="ok")lvl="warn"}
   if(r.battery!=null&&r.battery<15){issues.push("Battery low");if(lvl==="ok")lvl="warn"}
@@ -380,7 +519,7 @@ async function connectHA(){
   ws.onmessage=ev=>{
     const m=JSON.parse(ev.data);
     if(m.type==="auth_required") ws.send(JSON.stringify({type:"auth",access_token:S.tok}));
-    else if(m.type==="auth_ok"){S.ha="online";retry=0;ws.send(JSON.stringify({id:++wsId,type:"get_states"}));S.statesId=wsId;loadAddrs();pullPlants();ws.send(JSON.stringify({id:++wsId,type:"subscribe_events",event_type:"state_changed"}));render()}
+    else if(m.type==="auth_ok"){S.ha="online";retry=0;ws.send(JSON.stringify({id:++wsId,type:"get_states"}));S.statesId=wsId;loadAddrs();pullPlants();H.at={};wsCall({type:"get_config"},m=>{const c=m.success&&m.result;if(c&&c.latitude!=null){S.geo={lat:c.latitude,lon:c.longitude};LS.set("ph.geo",S.geo);render()}});ws.send(JSON.stringify({id:++wsId,type:"subscribe_events",event_type:"state_changed"}));render()}
     else if(m.type==="auth_invalid"){S.ha="badtoken";ws.onclose=null;render()}
     else if(m.type==="result"&&cbs[m.id]){const f=cbs[m.id];delete cbs[m.id];f(m)}
     else if(m.type==="result"&&m.id===S.statesId&&m.success){ingest(m.result);render()}
@@ -513,7 +652,7 @@ function roomChips(list){
 function plantCard(p,s){
   const r=s.r||{};
   const chips=s.issues.length?s.issues.map(i=>`<span class="chip ${s.lvl}">${esc(i)}</span>`).join(""):(s.lvl==="ok"?`<span class="chip ok">Happy</span>`:`<span class="chip">${esc(s.label)}</span>`);
-  return `<button class="card" data-a="open" data-id="${esc(p.id)}">${photoBox(p)}<div class="b"><div class="nm">${esc(p.name)}</div><div class="sp">${esc(p.species||"")}</div><div class="chips">${chips}</div><div class="rd">💧 ${fmt(r.moisture,"%")} &nbsp; ☀️ ${r.illuminance==null?"–":Math.round(r.illuminance)+" lx"} &nbsp; 🌡 ${fmt(r.temperature,"°")}</div></div></button>`;
+  return `<button class="card" data-a="open" data-id="${esc(p.id)}">${photoBox(p)}<div class="b"><div class="nm">${esc(p.name)}</div><div class="sp">${esc(p.species||"")}</div><div class="chips">${chips}</div><div class="rd">💧 ${fmt(r.moisture,"%")} &nbsp; ${isNight()?"🌙":"☀️"} ${r.illuminance==null?"–":Math.round(r.illuminance)+" lx"} &nbsp; 🌡 ${fmt(r.temperature,"°")}</div></div></button>`;
 }
 function vHome(){
   const all=plants().map(p=>({p,s:statusOf(p)})).sort((a,b)=>rank[a.s.lvl]-rank[b.s.lvl]||a.p.name.localeCompare(b.p.name));
@@ -557,7 +696,8 @@ function todoFor(p,s){
   const c=careFor(p),out=[];
   if(s.issues.includes("Needs water"))out.push("<b>Water now.</b> "+esc(c.water.split(". ")[0].replace(/\.$/,""))+".");
   if(s.issues.includes("Too wet"))out.push("<b>Too wet.</b> Hold off watering, make sure the pot drains, and let the soil dry out.");
-  if(s.issues.includes("Too dark"))out.push("<b>Needs more light.</b> "+esc(c.light.split(". ")[0].replace(/\.$/,""))+".");
+  if(s.issues.includes("Not enough sun"))out.push("<b>Move it to a brighter spot.</b> "+esc(c.light.split(". ")[0].replace(/\.$/,""))+".");
+  if(s.issues.includes("Too much sun"))out.push("<b>Move it to more shade.</b> "+esc(c.light.split(". ")[0].replace(/\.$/,""))+".");
   if(s.issues.includes("Too hot"))out.push("<b>Too hot.</b> Move it out of direct sun or into shade, and check the soil more often.");
   if(s.issues.includes("Too cold"))out.push("<b>Too cold.</b> Move it somewhere warmer, away from AC and draughts.");
   if(s.issues.includes("Battery low"))out.push("<b>Sensor battery low.</b> Swap the CR2032 coin cell.");
@@ -567,20 +707,21 @@ function vDetail(){
   const p=plants().find(x=>x.id===S.sel); if(!p){S.view="home";return vHome()}
   const s=statusOf(p),r=s.r||{},L=limits(p);
   const mLvl=r.moisture!=null&&r.moisture<L.minMoisture?"bad":r.moisture!=null&&r.moisture>L.maxMoisture?"warn":"";
-  const lLvl=r.illuminance!=null&&r.illuminance<L.minLux?"warn":"";
   return `<button class="back" data-a="home">${ico.back} Plants</button>
    ${photoBox(p,"hero")}
    <div style="padding:0 4px"><h1 style="font-size:30px;margin:0;letter-spacing:-.6px">${esc(p.name)}</h1><div class="sub" style="margin:2px 0 8px;font-style:italic">${esc(p.species||"")}${p.room?" · "+esc(p.room):""}</div>
    <span class="pill"><i class="dot ${s.lvl==="none"?"":s.lvl}"></i>${esc(s.lvl==="ok"?"Happy":s.issues.join(" · ")||s.label)}</span></div>
    ${todoFor(p,s)}
-   <div class="sect" style="margin-top:14px">
+   <div class="sect" style="margin-top:14px"><div style="font-weight:700;font-size:18px">${p.sensor.startsWith("phone_")&&agoText(p.sensor)?"Last reading, "+agoText(p.sensor):"Right now"}</div>
      ${gauge("Moisture",r.moisture,"%",100,L.minMoisture,mLvl)}
-     ${gauge("Light",r.illuminance,r.illuminance>=1000?" lx":" lx",Math.max(20000,L.minLux*2),L.minLux,lLvl)}
+     ${gauge("Light",r.illuminance,isNight()?" lx · night":" lx",Math.max(20000,L.minLux*2),null,"")}
+     ${r.illuminance==null?"":`<div class="note" style="margin:-4px 0 12px">${lightNow(p,r)}</div>`}
      ${gauge("Temperature",r.temperature,"°C",50,null,r.temperature>36?"warn":"")}
      ${gauge("Fertility",r.conductivity,"µS/cm",1000,null,"")}
      ${gauge("Sensor battery",r.battery,"%",100,15,r.battery!=null&&r.battery<15?"warn":"")}
      <div class="note">The white mark is the level below which the plant gets flagged.</div>
    </div>
+   ${histCard(p,r)}
    <button class="btn" data-a="chat" data-id="${esc(p.id)}">Ask Sprout about this plant</button>
    ${careCard(p)}
    <div class="row"><button class="btn alt" data-a="photo" data-id="${esc(p.id)}">Change photo</button><button class="btn alt" data-a="ident" data-id="${esc(p.id)}">What plant is this?</button></div>
@@ -591,7 +732,8 @@ function vDetail(){
      <label class="f">Plant type (sets the care advice)</label>${typeSelect(careFor(p).type,`data-f="ctype" data-id="${esc(p.id)}"`)}
      <label class="f">Room</label><input data-f="room" data-id="${esc(p.id)}" value="${esc(p.room||"")}">${roomQuick(p.room,"detail")}
      <label class="f">Flag "needs water" below: <b id="vm">${L.minMoisture}</b>%</label><input type="range" min="0" max="80" value="${L.minMoisture}" data-f="minMoisture" data-id="${esc(p.id)}">
-     <label class="f">Flag "too dark" below: <b id="vl">${L.minLux}</b> lx (daytime only)</label><input type="range" min="0" max="20000" step="100" value="${L.minLux}" data-f="minLux" data-id="${esc(p.id)}">
+     <label class="f">Flag "not enough sun" when the daylight average is below: <b id="vl">${L.minLux}</b> lx</label><input type="range" min="0" max="20000" step="100" value="${L.minLux}" data-f="minLux" data-id="${esc(p.id)}">
+     <label class="f">Flag "too much sun" when the daylight average is above: <b id="vx">${L.maxLux||"never"}</b></label><input type="range" min="0" max="60000" step="1000" value="${L.maxLux}" data-f="maxLux" data-id="${esc(p.id)}">
      <button class="btn alt" data-a="resetlim" data-id="${esc(p.id)}">Reset limits to this plant type</button>
      <label class="f">Sensor code (last 4 characters in Chrome's list)</label>${codeOf(S_addr[p.sensor])?`<div><b>${plantCode(p)}</b></div>`:`<input data-f="code" data-id="${esc(p.id)}" placeholder="e.g. E0:19" autocapitalize="characters" autocomplete="off" value="${esc(p.code||"")}">`}<div class="note">Sensor: ${esc(p.sensor)}</div><button class="btn alt" data-a="blink" data-key="${esc(p.sensor)}">${S.blink===p.sensor?"Connecting to sensor…":"Make this sensor blink"}</button>
      <button class="btn red" data-a="del" data-id="${esc(p.id)}">Remove plant</button></div>`}
@@ -620,7 +762,7 @@ function vAdd(){
    <label class="f">4. Name (optional)</label><input data-g="name" placeholder="${esc(a.species||"e.g. Office palm")}" value="${esc(a.name||"")}">
    <label class="f">5. Where is it?</label><input data-g="room" placeholder="Room or area" value="${esc(a.room||"")}">${roomQuick(a.room,"add")}
    </div>
-   ${has?`<div class="sect care"><div style="font-weight:700;font-size:18px">What it needs</div><div class="note" style="margin:2px 0 0">${esc(c.label)}${c.known?"":" (not sure of the exact type, using general advice)"}</div><dl style="margin:0"><dt>Water</dt><dd>${esc(c.water)}</dd><dt>Light</dt><dd>${esc(c.light)}</dd><dt>Soil</dt><dd>${esc(c.soil)}</dd><dt>Feeding</dt><dd>${esc(c.feed)}</dd><dt>Watch for</dt><dd>${esc(c.watch)}</dd></dl><div class="note">Alerts will use: needs water below ${c.minMoisture}%, too dark below ${c.minLux} lx.</div></div>`:""}
+   ${has?`<div class="sect care"><div style="font-weight:700;font-size:18px">What it needs</div><div class="note" style="margin:2px 0 0">${esc(c.label)}${c.known?"":" (not sure of the exact type, using general advice)"}</div><dl style="margin:0"><dt>Water</dt><dd>${esc(c.water)}</dd><dt>Light</dt><dd>${esc(c.light)}</dd><dt>Soil</dt><dd>${esc(c.soil)}</dd><dt>Feeding</dt><dd>${esc(c.feed)}</dd><dt>Watch for</dt><dd>${esc(c.watch)}</dd></dl><div class="note">Alerts will use: needs water below ${c.minMoisture}%, not enough sun below a daylight average of ${c.minLux} lx.</div></div>`:""}
    <datalist id="names">${NAMES.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
    <button class="btn" data-a="save">Add plant</button>${phoneBox()}`;
 }
@@ -647,10 +789,11 @@ const SPROUT=(sz,mood)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 100 100"
 
 const CH={get:k=>LS.get("ph.chat",{})[k]||[],set:(k,v)=>{const a=LS.get("ph.chat",{});a[k]=v.slice(-40);LS.set("ph.chat",a)}};
 function plantFacts(p){
-  const s=statusOf(p),r=s.r||{},L=limits(p),c=careFor(p);
-  return {name:p.name,species:p.species||"",room:p.room||"",type:c.label,status:s.lvl==="ok"?"happy":s.issues.join(", "),
+  const s=statusOf(p),r=s.r||{},L=limits(p),c=careFor(p),lv=lightVerdict(p);
+  return {name:p.name,species:p.species||"",room:p.room||"",type:c.label,status:s.lvl==="ok"?"happy":s.issues.join(", "),now:isNight()?"night, so low light right now is normal":"day",
+    daylight_average_lux:{last_7_days:lv.v==null?null:Math.round(lv.v),days_measured:lv.n,verdict:{wait:"not enough days measured yet",low:"not enough sun in this spot",high:"too much sun in this spot",ok:"good spot"}[lv.k]},
     readings:{moisture_pct:r.moisture,light_lux:r.illuminance,temperature_c:r.temperature,fertility_uscm:r.conductivity,battery_pct:r.battery},
-    limits:{needs_water_below:L.minMoisture,too_wet_above:L.maxMoisture,too_dark_below_lux:L.minLux},care:{water:c.water,light:c.light,soil:c.soil,feed:c.feed}};
+    limits:{needs_water_below:L.minMoisture,too_wet_above:L.maxMoisture,daylight_average_min_lux:L.minLux,daylight_average_max_lux:L.maxLux||null},care:{water:c.water,light:c.light,soil:c.soil,feed:c.feed}};
 }
 function offlineReply(p,q){
   if(!p) return "Pick a plant first, then I can read its sensor.";
@@ -658,7 +801,7 @@ function offlineReply(p,q){
   let t=s.lvl==="none"?"I have no fresh sensor data for "+p.name+". ":s.lvl==="ok"?p.name+" looks fine on the sensor. ":p.name+": "+s.issues.join(", ")+". ";
   if(r.moisture!=null&&r.moisture<limits(p).minMoisture) t+="Water: "+c.water+" ";
   else if(r.moisture!=null&&r.moisture>limits(p).maxMoisture) t+="The soil is wetter than this plant likes. Hold off watering and check the pot drains. ";
-  if(r.illuminance!=null&&daytime()&&r.illuminance<limits(p).minLux) t+="Light: "+c.light+" ";
+  if(/low|high/.test(lightVerdict(p).k)) t+="Light: "+c.light+" ";
   return t+"(Basic answer from the sensor only.)";
 }
 async function chatSend(){
@@ -821,6 +964,53 @@ function btCard(){
    ${un.length?`<div class="note" style="margin:12px 0 6px">Or tap the plant it is already in.${c.b?" I will recognise it next time.":""}</div>${rows(un)}`:""}
    ${rest.length?`<details style="margin-top:10px"><summary class="note" style="cursor:pointer">Changed its battery? Tap its plant</summary>${rows(rest)}</details>`:""}`);
 }
+/* ---------- History stored in the sensor (one record per hour) ---------- */
+async function histRead(p){
+  if(S.hb)return;
+  if(btProblem()){flash("Open Plant Hub in Chrome on Android to read the sensor.");return}
+  if(S.ha!=="online"){flash("Not connected to Home Assistant.");return}
+  let dev,g,lock;const say=t=>{S.hb={id:p.id,t};render()};
+  try{dev=S_dev[p.sensor]||await chooseSensor()}catch(e){flash(/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e));return}
+  say("Connecting, keep the phone next to the sensor...");
+  try{
+    try{lock=await navigator.wakeLock.request("screen")}catch(e){}
+    g=await Promise.race([dev.gatt.connect(),new Promise((_,r)=>setTimeout(()=>r(new Error("timed out, move closer and try again")),20000))]);
+    await new Promise(r=>setTimeout(r,1500));
+    const sv=await g.getPrimaryService(btUuid("1206")),ctl=await sv.getCharacteristic(btUuid("1a10")),dat=await sv.getCharacteristic(btUuid("1a11"));
+    await btWrite(ctl,[0xA0,0x00,0x00]); // history mode. Never write A2 here, that wipes the sensor's memory
+    const clock=(await (await sv.getCharacteristic(btUuid("1a12"))).readValue()).getUint32(0,true),at=Math.round(Date.now()/1000),boot=at-clock;
+    if(p.bt&&p.bt.b&&Math.abs(p.bt.b-boot)>90+Math.abs(at-p.bt.t)*5e-4)throw new Error("this does not look like the sensor of "+p.name+". If you changed its battery, scan it once with + first");
+    const count=(await dat.readValue()).getUint16(0,true);
+    if(!count||count===0xFFFF)throw new Error("the sensor has no stored history yet");
+    const rec=async i=>{await btWrite(ctl,[0xA1,i&255,i>>8]);const d=await dat.readValue();if(d.byteLength<14)return null;
+      const x={s:d.getUint32(0,true),temperature:d.getInt16(4,true)/10,illuminance:d.getUint32(7,true),moisture:d.getUint8(11),conductivity:d.getUint16(12,true)};
+      return x.s&&x.s<=clock+60&&x.moisture<=100&&x.illuminance<200000&&x.temperature>-30&&x.temperature<80?x:null};
+    const a=await rec(0),z=count>1?await rec(count-1):null,rev=!!(a&&z&&z.s>a.s); // which end is the newest
+    const from=Math.max((p.hl||0)-boot,clock-31*86400),max=Math.min(count,Math.ceil((clock-from)/3600)+2),got=[];let whole=true;
+    for(let n=0,bad=0;n<max;n++){
+      if(n%10===0)say(`Reading hour ${n} of ${max}. Keep the phone next to the sensor.`);
+      let x;try{x=await rec(rev?count-1-n:n)}catch(e){if(!got.length)throw e;whole=false;break}
+      if(!x){if(++bad>5)break;continue}
+      if(x.s<=from)break;got.push(x);
+    }
+    try{g.disconnect()}catch(e){}
+    if(!got.length){S.hb=null;flash("No new hours since last time.");return}
+    say("Saving to Home Assistant...");
+    const U={illuminance:"lx",moisture:"%",temperature:"°C",conductivity:"µS/cm"},hrs={};
+    for(const x of got)hrs[Math.floor((boot+x.s)/3600)*3600]=x;
+    for(const m of Object.keys(U))await statImport({statistic_id:statId(p.sensor,m),source:"plant_hub",name:p.name+" "+HM[m][0].toLowerCase(),unit_of_measurement:U[m],has_mean:true,has_sum:false},Object.keys(hrs).map(t=>({start:new Date(t*1000).toISOString(),mean:hrs[t][m],min:hrs[t][m],max:hrs[t][m]})));
+    if(whole)p.hl=boot+got[0].s;
+    if(!p.bt)p.bt={b:boot,t:at};
+    S_dev[p.sensor]=dev;savePlants();await new Promise(r=>setTimeout(r,2500)); // Home Assistant writes these in the background
+    H.at={};S.hb=null;flash(whole?`Saved ${got.length} hours of history.`:`Saved ${got.length} hours, then lost the sensor. Tap again to get the rest.`);
+  }catch(e){try{g&&g.disconnect()}catch(_){}S.hb=null;flash("History not read: "+(e.message||e))}
+  finally{try{lock&&lock.release()}catch(e){}}
+}
+function statImport(meta,stats){
+  const go=md=>new Promise((ok,no)=>{const t=setTimeout(()=>no(new Error("Home Assistant did not answer")),20000);
+    if(!wsCall({type:"recorder/import_statistics",metadata:md,stats},m=>{clearTimeout(t);m.success?ok():no(Object.assign(new Error((m.error&&m.error.message)||"refused"),{code:m.error&&m.error.code}))})){clearTimeout(t);no(new Error("not connected to Home Assistant"))}});
+  return go(Object.assign({mean_type:1,unit_class:null},meta)).catch(e=>{if(e.code==="invalid_format")return go(meta);throw e}); // older Home Assistant lacks the two extra fields
+}
 async function phoneBlink(key){
   const pr=btProblem();if(pr){S.btmsg=pr==="secure"?"secure":"This browser cannot use Bluetooth.";render();return}
   try{const dev=S_dev[key]||await chooseSensor();flash("Connecting. Watch the light on the sensor.");const g=await dev.gatt.connect();
@@ -837,6 +1027,7 @@ function phoneBox(){
    ${S.btc?"":sensorKey()}${S.btc?"":`<button class="btn" data-a="phonescan">Find sensor with this phone</button>`}${btCard()}${m&&m!=="secure"?`<div class="note" style="margin-top:8px">${esc(m)}</div>`:""}</div>`;
 }
 function render(){
+  ensureHist();
   const app=document.getElementById("app");
   const keep=document.activeElement&&document.activeElement.dataset&&(document.activeElement.dataset.f||document.activeElement.dataset.s||document.activeElement.dataset.g);
   if(keep&&document.activeElement.tagName==="INPUT"&&document.activeElement.type!=="range") return;
@@ -847,7 +1038,7 @@ function render(){
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-a]");if(!t)return;const a=t.dataset.a,id=t.dataset.id;
-  if(a==="open"){S.sel=id;S.view="detail";S.identify=null;scrollTo(0,0)}
+  if(a==="open"){S.sel=id;S.view="detail";S.identify=null;S.hsel=null;scrollTo(0,0)}
   else if(a==="home"){S.view="home";S.identify=null}
   else if(a==="settings"){S.view="settings"}
   else if(a==="add"){S.addSensor=null;S.btc=null;S.btmsg="";S.view="add"}
@@ -859,6 +1050,12 @@ document.addEventListener("click",e=>{
   else if(a==="demo"){settings.demo=!isDemo();saveSettings();if(!isDemo())connectHA();S.view="home"}
   else if(a==="blink"){if(String(t.dataset.key).startsWith("phone_")){phoneBlink(t.dataset.key);return}blink(t.dataset.key);return}
   else if(a==="phonescan"){phoneScan();return}
+  else if(a==="histread"){const p=S.plants.find(x=>x.id===id);if(p)histRead(p);return}
+  else if(a==="hm"){S.hm=t.dataset.v;S.hsel=null}
+  else if(a==="hr"){S.hr=t.dataset.v;S.hsel=null}
+  else if(a==="hsel"){S.hsel=S.hsel===+t.dataset.i?null:+t.dataset.i}
+  else if(a==="htab"){S.htab=!S.htab}
+  else if(a==="moved"){const p=S.plants.find(x=>x.id===id);if(p){p.moved=Date.now();savePlants();flash("New average starts tomorrow.")}}
   else if(a==="chat"){S.sel=id||null;S.view="chat";scrollTo(0,0)}
   else if(a==="chatcam"){pickPhoto(d=>{S.chatImg=d;render()},true);return}
   else if(a==="chatpic"){pickPhoto(d=>{S.chatImg=d;render()});return}
@@ -876,10 +1073,10 @@ document.addEventListener("click",e=>{
   else if(a==="addident"){identify(S.addSensor&&S.addSensor.photo);return}
   else if(a==="room"){S.room=t.dataset.v}
   else if(a==="setroom"){const v=t.dataset.v;if(t.dataset.ctx==="add"){S.addSensor=Object.assign(S.addSensor||{},{room:v})}else{const p=S.plants.find(q=>q.id===S.sel);if(p){p.room=v;savePlants()}}}
-  else if(a==="resetlim"){const p=S.plants.find(q=>q.id===id);if(p){const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;savePlants();flash("Limits reset for "+c.label)}}
+  else if(a==="resetlim"){const p=S.plants.find(q=>q.id===id);if(p){const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;delete p.maxLux;savePlants();flash("Limits reset for "+c.label)}}
   else if(a==="useid"){const x=(S.identify.results||[])[+t.dataset.i];
     if(x&&t.dataset.ctx==="add"){S.addSensor=Object.assign(S.addSensor||{},{species:x.species||x.name});delete S.addSensor.ctype;delete S.addSensor.key;if(!S.addSensor.name)S.addSensor.name=x.name;S.identify=null}
-    else if(x){const p=S.plants.find(q=>q.id===S.sel);if(p){p.species=x.species||x.name;delete p.ctype;delete p.key;if(/^(Plant|New plant|Other)/.test(p.name))p.name=x.name||p.name;const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;savePlants();S.identify=null;flash("Care advice and limits updated for "+c.label)}}}
+    else if(x){const p=S.plants.find(q=>q.id===S.sel);if(p){p.species=x.species||x.name;delete p.ctype;delete p.key;if(/^(Plant|New plant|Other)/.test(p.name))p.name=x.name||p.name;const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;delete p.maxLux;savePlants();S.identify=null;flash("Care advice and limits updated for "+c.label)}}}
   else if(a==="del"){if(confirm("Remove this plant from the app? The sensor stays in Home Assistant.")){S.plants=S.plants.filter(p=>p.id!==id);savePlants();S.view="home"}}
   else if(a==="save"){
     const ad=S.addSensor||{},fs=freeSensors(),sensor=ad.sensor||fs[0];
@@ -901,6 +1098,7 @@ document.addEventListener("input",e=>{
     if(t.dataset.f==="species"){delete p.key}
     if(t.dataset.f==="minMoisture")document.getElementById("vm").textContent=t.value;
     if(t.dataset.f==="minLux")document.getElementById("vl").textContent=t.value;
+    if(t.dataset.f==="maxLux")document.getElementById("vx").textContent=+t.value||"never";
     clearTimeout(S._sv);S._sv=setTimeout(savePlants,400)}
   else if(t.dataset.c==="draft"){S.draft=t.value}
   else if(t.dataset.c==="btcode"){if(S.btc)S.btc.code=t.value}
@@ -911,7 +1109,7 @@ document.addEventListener("change",e=>{
   const t=e.target;
   if(t.dataset.c==="btcode"){btCode();return}
   if(t.dataset.g==="sensor"||t.dataset.g==="ctype"||t.dataset.g==="species"){S.addSensor=Object.assign(S.addSensor||{},{[t.dataset.g]:t.value});if(t.dataset.g==="species")delete S.addSensor.ctype;render()}
-  else if(t.dataset.f==="ctype"){const p=S.plants.find(x=>x.id===t.dataset.id);if(p){p.ctype=t.value;const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;savePlants();render()}}
+  else if(t.dataset.f==="ctype"){const p=S.plants.find(x=>x.id===t.dataset.id);if(p){p.ctype=t.value;const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;delete p.maxLux;savePlants();render()}}
   else if(t.dataset.f==="species"){render()}
 });
 document.addEventListener("focusout",()=>setTimeout(render,50));
