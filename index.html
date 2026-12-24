@@ -1054,6 +1054,7 @@ function vSettings(){
    <label class="f">Long-lived access token</label><input data-s="token" type="password" autocomplete="off" placeholder="Paste token" value="${esc(settings.token)}">
    <button class="btn alt" data-a="connect">Save and connect</button></details></div>
   ${mornCard()}
+  ${voiceCard()}
   <div class="sect"><div style="font-weight:600;margin-bottom:4px">Demo mode</div><div class="note" style="margin-top:0">Shows ten example plants with made-up readings.</div>
    <button class="btn alt" data-a="demo">${isDemo()?"Switch demo off":"Switch demo on"}</button></div>
   <div class="sect"><div style="font-weight:600;margin-bottom:4px">Plant identification</div>
@@ -1180,6 +1181,22 @@ const MIC=`<button class="micb" data-a="vstart" aria-label="Talk to Sprout"><svg
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const V={on:false,st:"",run:0,rec:null}; // st: listen, think, talk. run changes on every stop, so late events are ignored
 const vLang=()=>/^en/i.test(navigator.language||"")?navigator.language:"en-US";
+// Sprout's voice: the phone's own voice, pitched up. Pitch 2 is the highest a browser allows.
+const VOICES={cartoon:["Cartoon",1.85,1.12],tiny:["Tiny squeaky",2,1.3],soft:["Soft and sweet",1.45,.95],normal:["Normal",1,1]};
+const enVoices=()=>window.speechSynthesis?speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)).sort((a,b)=>(a.lang.replace("_","-")===vLang()?0:1)-(b.lang.replace("_","-")===vLang()?0:1)):[];
+if(window.speechSynthesis)speechSynthesis.getVoices(); // the list loads after the first ask
+let AC=null;
+function chirp(){ // two little notes before Sprout talks
+  if(settings.voice==="normal")return;
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume();
+    [[620,980,0],[880,1420,.1]].forEach(([a,b,d])=>{const t=AC.currentTime+d,o=AC.createOscillator(),g=AC.createGain();o.type="triangle";o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+.08);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.1);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.12)})}catch(e){}
+}
+function voiceCard(){
+  if(!window.speechSynthesis)return "";const l=enVoices(),c=settings.voice||"cartoon";
+  return `<div class="sect"><div style="font-weight:600;margin-bottom:4px">Sprout's voice</div><div class="note" style="margin-top:0">Tap one to hear it.</div><div class="qc">${Object.keys(VOICES).map(k=>`<button class="${k===c?"on":""}" data-a="voice" data-v="${k}">${VOICES[k][0]}</button>`).join("")}</div>
+   ${l.length>1?`<label class="f">Speaker on this device</label><select data-v="name"><option value="">Automatic</option>${l.map(v=>`<option value="${esc(v.voiceURI)}" ${settings.voiceName===v.voiceURI?"selected":""}>${esc(v.name+" ("+v.lang+")")}</option>`).join("")}</select>`:""}</div>`;
+}
+function voiceTry(){speechSynthesis.cancel();clearTimeout(V.timer);V.run++;chirp();sayAloud("Hello, I am Sprout! Can I have some water, please?",()=>{})}
 function voiceStop(msg){
   const was=V.on;V.on=false;V.st="";V.run++;clearTimeout(V.timer);
   try{V.rec&&V.rec.abort()}catch(e){}V.rec=null;if(window.speechSynthesis)speechSynthesis.cancel();
@@ -1213,13 +1230,13 @@ function sayAloud(text,done){
   const next=()=>{
     if(run!==V.run)return;const t=l.shift();if(!t){done();return}
     let fin=false;const go=()=>{if(fin)return;fin=true;clearTimeout(V.timer);next()},u=new SpeechSynthesisUtterance(t);
-    const lang=vLang(),v=sy.getVoices().find(x=>x.lang.replace("_","-")===lang&&x.default)||sy.getVoices().find(x=>x.lang.replace("_","-")===lang);
-    u.lang=lang;if(v)u.voice=v;u.pitch=1.25;u.rate=1.02;u.onend=u.onerror=go;V.timer=setTimeout(go,4000+t.length*130);sy.speak(u);
+    const l2=enVoices(),v=l2.find(x=>x.voiceURI===settings.voiceName)||l2.find(x=>x.default&&x.lang.replace("_","-")===vLang())||l2[0],k=VOICES[settings.voice]||VOICES.cartoon;
+    u.lang=v?v.lang.replace("_","-"):vLang();if(v)u.voice=v;u.pitch=k[1];u.rate=k[2];u.onend=u.onerror=go;V.timer=setTimeout(go,4000+t.length*130);sy.speak(u);
   };next();
 }
 // the answer is in: read it, then listen again until nobody speaks
 function voiceAnswer(reply){
-  if(!V.on)return;const l=V.rec;V.rec=null;if(window.speechSynthesis)speechSynthesis.cancel();clearTimeout(V.timer);V.run++;try{l&&l.abort()}catch(e){}V.st="talk";render();sayAloud(reply,()=>{if(V.on)voiceListen()});
+  if(!V.on)return;const l=V.rec;V.rec=null;if(window.speechSynthesis)speechSynthesis.cancel();clearTimeout(V.timer);V.run++;try{l&&l.abort()}catch(e){}V.st="talk";render();chirp();sayAloud(reply,()=>{if(V.on)voiceListen()});
 }
 function voicePanel(){
   const t={listen:["Listening…","Say your question."],think:["Thinking…",esc((CH.get(S.sel||"all").filter(m=>m.r==="u").pop()||{}).t||"")],talk:["Sprout is talking","Afterwards I listen again."]}[V.st]||["",""];
@@ -1512,6 +1529,7 @@ document.addEventListener("click",e=>{
   else if(a==="chatsend"){chatSend();return}
   else if(a==="vstart"){voiceStart();return}
   else if(a==="vhome"){S.sel=null;S.view="chat";scrollTo(0,0);render();voiceStart();return}
+  else if(a==="voice"){settings.voice=t.dataset.v;saveSettings();voiceTry()}
   else if(a==="vstop"){voiceStop();return}
   else if(a==="vskip"){V.run++;clearTimeout(V.timer);speechSynthesis.cancel();voiceListen();return}
   else if(a==="login"){loginHA();return}
@@ -1562,6 +1580,7 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",e=>{
   const t=e.target;
   if(t.dataset.c==="btcode"){btCode();return}
+  if(t.dataset.v==="name"){settings.voiceName=t.value;saveSettings();voiceTry();return}
   if(t.dataset.g==="sensor"||t.dataset.g==="ctype"||t.dataset.g==="species"){S.addSensor=Object.assign(S.addSensor||{},{[t.dataset.g]:t.value});if(t.dataset.g==="species")delete S.addSensor.ctype;render()}
   else if(t.dataset.f==="ctype"){const p=S.plants.find(x=>x.id===t.dataset.id);if(p){p.ctype=t.value;const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;delete p.maxLux;savePlants();render()}}
   else if(t.dataset.f==="species"){render()}
