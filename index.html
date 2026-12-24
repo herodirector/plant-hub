@@ -359,6 +359,39 @@ function lightVerdict(p){
   if(a.n<LIGHT_DAYS)return {k:"wait",n:a.n,v:a.v};
   return {k:a.v<L.minLux?"low":L.maxLux&&a.v>L.maxLux?"high":"ok",v:a.v,n:a.n};
 }
+/* ---------- fertilizer advice ---------- */
+// Fertility ranges (µS/cm) follow the open WatchFlower plant database for this same sensor. Products: listed by the shop, prices from late 2026.
+const EC={cactus:[100,1000],succulent:[300,1000],zz:[300,1000],calathea:[350,1000],fern:[350,1500]};
+const ecRange=p=>/zamioculcas|zz plant/i.test(p.species+" "+p.name)?[350,2000]:/licuala/i.test(p.species+" "+p.name)?[50,2000]:EC[careFor(p).type]||[350,2000];
+const FEED={
+  slow:{t:"Balanced slow-release granules, 13-13-13 or 14-14-14",how:"5 g for a 12 cm pot, more for a bigger pot. Sprinkle on moist soil, then water. One dose lasts about 3 months.",w:12},
+  half:{t:"Balanced slow-release granules, 13-13-13 or 14-14-14, half dose",how:"2 to 3 g for a 12 cm pot, more for a bigger pot. Sprinkle on moist soil, then water. One dose lasts about 3 months, this plant is a light eater.",w:12},
+  bloom:{t:"Flower fertilizer with low nitrogen and high potassium, like 13-13-24",how:"A light sprinkle near the edge of the pot, away from the stem, then water well. Follow the dose on the bag. Too much gives leaves instead of flowers.",w:4},
+  palm:{t:"Palm type fertilizer, nitrogen and potassium high, phosphorus low, like 20-8-20, plus magnesium",how:"1 g per litre of water, poured on moist soil once a month. Yellow old leaves often mean it lacks magnesium: add a little dolomite or Epsom salt.",w:4},
+  orchid:{t:"Water soluble fertilizer, very weak, like 20-8-20",how:"Half a gram per litre of water, every 2 weeks while it grows. Rinse the roots with plain water in between.",w:2}};
+const FEEDFOR={flowering:"bloom",palm:"palm",orchid:"orchid",cactus:"half",succulent:"half",zz:"half",fern:"half",calathea:"half",dracaena:"half"};
+const feedKey=p=>FEEDFOR[careFor(p).type]||"slow";
+const OSMO=[["Osmocote (ออสโมโค้ท) 13-13-13, 100 g","35 baht","https://www.homepro.co.th/p/1271054"],["Osmocote (ออสโมโค้ท) 13-13-13, 1 kg","215 baht","https://www.homepro.co.th/p/280042"]],SOIL=["Soilmate 20-8-20, 1 kg","199 baht","https://www.homepro.co.th/p/1213703"];
+const SHOP={TH:{at:"HomePro Thailand",seen:"late 2026",slow:OSMO,half:OSMO,bloom:[["Rabbit brand (ตรากระต่าย) 13-13-24, 1 kg","159 baht","https://www.homepro.co.th/p/1240804"]],palm:[SOIL,["TPI Dolomite 500 (magnesium), 5 kg","139 baht","https://www.homepro.co.th/p/1216392"]],orchid:[SOIL]}};
+const country=()=>S.country||LS.get("ph.country","")||(Intl.DateTimeFormat().resolvedOptions().timeZone==="Asia/Bangkok"?"TH":"");
+const WET=20; // below this soil moisture (%) the sensor cannot see the salts, so a low value proves nothing
+function feedVerdict(p){
+  const wet=new Set(rowsOf(p,"moisture").filter(x=>x.v>=WET).map(x=>x.t)),from=Math.max(Date.now()-14*DAY,p.fed||0),l=rowsOf(p,"conductivity").filter(x=>x.t>=from&&wet.has(x.t)),r=readingsOf(p)||{},[lo,hi]=ecRange(p);
+  let v=l.length>=6?l.reduce((a,x)=>a+x.v,0)/l.length:null;
+  if(v==null&&r.moisture>=WET&&r.conductivity!=null&&r.age<24)v=r.conductivity;
+  const next=p.fed?p.fed+FEED[feedKey(p)].w*7*DAY:0;
+  return {v,lo,hi,next,dry:r.moisture!=null&&r.moisture<WET,k:v!=null&&v>hi?"high":next>Date.now()?"fed":v==null?"wait":v<lo?"low":"ok"};
+}
+function feedBox(p,box){
+  const f=feedVerdict(p),d=t=>new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"long"}),F=FEED[feedKey(p)],C=SHOP[country()],buy=C&&C[feedKey(p)];
+  const got=f.v==null?"":`Measured ${hv(f.v,"conductivity")} in moist soil. It likes ${f.lo} to ${f.hi.toLocaleString("en-US")}. `,fed=isDemo()?"":`<br><button class="lnk" data-a="fed" data-id="${esc(p.id)}" style="margin-top:8px;font-weight:600">I fertilized it today</button>`;
+  const b=f.k==="high"?box("warn","Too much fertilizer in the soil",got+"Do not feed it now. Rinse the pot with plenty of water and let it drain."):
+    f.k==="fed"?box("ok","Fed, nothing to do",`You fertilized it on ${d(p.fed)}. Next time around ${d(f.next)}.`):
+    f.k==="low"?box("warn","Time to fertilize",got+(f.dry?"The soil is dry now, so water first and feed the next day. ":"")+"See below what to use."+fed):
+    f.k==="ok"?box("ok","Enough food in the soil",got+"No fertilizer needed now."+fed):
+    box("",f.dry?"Water it first, then I can tell":"Not enough readings yet",(f.dry?"The soil is too dry to measure food, so a low number means nothing yet. ":"I need a reading in moist soil. ")+`If you have not fed it in the last ${F.w>4?F.w/4+" months":F.w+" weeks"}, you can feed it after watering.`+fed);
+  return b+`<div style="background:var(--card2);border-radius:16px;padding:12px 14px;margin-top:10px;font-size:14px;line-height:1.45"><b>What to use</b><br>${F.t}.<div class="note" style="margin:6px 0 0">${F.how}</div>${buy?`<div style="margin-top:10px"><b>Where to buy</b>, ${C.at}</div>${buy.map(([n,pr,u])=>`<a href="${u}" target="_blank" rel="noopener" style="display:flex;justify-content:space-between;gap:12px;color:var(--blue);text-decoration:none;padding:7px 0"><span>${n}</span><span style="color:var(--dim);white-space:nowrap">${pr}</span></a>`).join("")}<div class="note" style="margin:2px 0 0">Prices seen ${C.seen}. Another brand with the same numbers is fine too.</div>`:""}</div>`;
+}
 function verdictBox(p,m){
   const L=limits(p),box=(c,t,d)=>`<div class="banner ${c}" style="margin:12px 0 0;border-radius:16px"><div><div class="n" style="font-size:17px">${t}</div><div class="d">${d}</div></div></div>`;
   if(m==="illuminance"){
@@ -369,6 +402,7 @@ function verdictBox(p,m){
     if(j.k==="high")return box("warn","Too much sun here, move it",got+need+" Put it somewhere with more shade."+mv);
     return box("ok","Good spot, leave it there",got+need);
   }
+  if(m==="conductivity")return feedBox(p,box);
   const a=avgOver(p,m,7);if(a.v==null)return "";
   const got=`Average ${hv(a.v,m)} over ${a.n} ${a.n===1?"day":"days"}. `;
   if(m==="moisture")return a.v<L.minMoisture?box("warn","Too dry on average",got+`It likes ${L.minMoisture} to ${L.maxMoisture} %. Water more often.`):a.v>L.maxMoisture?box("warn","Too wet on average",got+`It likes ${L.minMoisture} to ${L.maxMoisture} %. Water less often and check that the pot drains.`):box("ok","Watering is about right",got+`It likes ${L.minMoisture} to ${L.maxMoisture} %.`);
@@ -400,7 +434,7 @@ function histSlots(p,m,range){
 function histChart(p,m,range){
   const sl=histSlots(p,m,range),vs=sl.filter(s=>s.v!=null).map(s=>s.v),L=limits(p);
   if(!vs.length)return `<div class="note" style="padding:28px 0;text-align:center">${H.err?"Could not load the history: "+esc(H.err):"Nothing measured in this period yet."}</div>`;
-  const W=340,HT=170,x0=44,x1=334,y0=140,y1=12,bars=m==="illuminance",refs=m==="illuminance"&&range!=="day"?[["min",L.minLux],["max",L.maxLux]]:m==="moisture"?[["min",L.minMoisture],["max",L.maxMoisture]]:[];
+  const W=340,HT=170,x0=44,x1=334,y0=140,y1=12,bars=m==="illuminance",refs=m==="illuminance"&&range!=="day"?[["min",L.minLux],["max",L.maxLux]]:m==="moisture"?[["min",L.minMoisture],["max",L.maxMoisture]]:m==="conductivity"?[["min",ecRange(p)[0]]]:[];
   let hi=Math.max(...vs,...refs.filter(r=>r[1]&&(r[0]==="min"||m==="moisture")).map(r=>r[1]))*1.08||1,lo=0;
   if(m==="temperature"){lo=Math.floor((Math.min(...vs)-1)/5)*5}
   const raw=(hi-lo)/3,mag=10**Math.floor(Math.log10(raw)),st=[1,2,5,10].map(k=>k*mag).find(k=>k>=raw);hi=lo+Math.ceil((hi-lo)/st)*st;
@@ -523,7 +557,7 @@ async function connectHA(){
   ws.onmessage=ev=>{
     const m=JSON.parse(ev.data);
     if(m.type==="auth_required") ws.send(JSON.stringify({type:"auth",access_token:S.tok}));
-    else if(m.type==="auth_ok"){S.ha="online";retry=0;ws.send(JSON.stringify({id:++wsId,type:"get_states"}));S.statesId=wsId;loadAddrs();listenBt();pullPlants();H.at={};wsCall({type:"get_config"},m=>{const c=m.success&&m.result;if(c&&c.latitude!=null){S.geo={lat:c.latitude,lon:c.longitude};LS.set("ph.geo",S.geo);render()}});ws.send(JSON.stringify({id:++wsId,type:"subscribe_events",event_type:"state_changed"}));render()}
+    else if(m.type==="auth_ok"){S.ha="online";retry=0;ws.send(JSON.stringify({id:++wsId,type:"get_states"}));S.statesId=wsId;loadAddrs();listenBt();pullPlants();H.at={};wsCall({type:"get_config"},m=>{const c=m.success&&m.result;if(c&&c.latitude!=null){S.country=c.country||"";LS.set("ph.country",S.country);S.geo={lat:c.latitude,lon:c.longitude};LS.set("ph.geo",S.geo);render()}});ws.send(JSON.stringify({id:++wsId,type:"subscribe_events",event_type:"state_changed"}));render()}
     else if(m.type==="auth_invalid"){S.ha="badtoken";ws.onclose=null;render()}
     else if(m.type==="result"&&cbs[m.id]){const f=cbs[m.id];delete cbs[m.id];f(m)}
     else if(m.type==="event"&&m.id===S.advId)hearBt(m.event)
@@ -832,7 +866,8 @@ function plantFacts(p){
   return {name:p.name,species:p.species||"",room:p.room||"",type:c.label,status:s.lvl==="ok"?"happy":s.issues.join(", "),now:isNight()?"night, so low light right now is normal":"day",
     daylight_average_lux:{last_7_days:lv.v==null?null:Math.round(lv.v),days_measured:lv.n,verdict:{wait:"not enough days measured yet",low:"not enough sun in this spot",high:"too much sun in this spot",ok:"good spot"}[lv.k]},
     readings:{moisture_pct:r.moisture,light_lux:r.illuminance,temperature_c:r.temperature,fertility_uscm:r.conductivity,battery_pct:r.battery},
-    limits:{needs_water_below:L.minMoisture,too_wet_above:L.maxMoisture,daylight_average_min_lux:L.minLux,daylight_average_max_lux:L.maxLux||null},care:{water:c.water,light:c.light,soil:c.soil,feed:c.feed}};
+    limits:{needs_water_below:L.minMoisture,too_wet_above:L.maxMoisture,daylight_average_min_lux:L.minLux,daylight_average_max_lux:L.maxLux||null},care:{water:c.water,light:c.light,soil:c.soil,feed:c.feed},
+    fertilizer:{use:FEED[feedKey(p)].t,how:FEED[feedKey(p)].how,range_uscm:ecRange(p),verdict:{high:"too much, do not feed",fed:"fed recently, wait",low:"time to fertilize",ok:"enough",wait:"cannot judge, soil too dry or no moist reading yet"}[feedVerdict(p).k]}};
 }
 function offlineReply(p,q){
   if(!p) return "Pick a plant first, then I can read its sensor.";
@@ -1102,6 +1137,7 @@ document.addEventListener("click",e=>{
   else if(a==="hr"){S.hr=t.dataset.v;S.hsel=null}
   else if(a==="hsel"){S.hsel=S.hsel===+t.dataset.i?null:+t.dataset.i}
   else if(a==="htab"){S.htab=!S.htab}
+  else if(a==="fed"){const p=S.plants.find(x=>x.id===id);if(p){p.fed=Date.now();savePlants();flash("Noted. I will count from today.")}}
   else if(a==="moved"){const p=S.plants.find(x=>x.id===id);if(p){p.moved=Date.now();savePlants();flash("New average starts tomorrow.")}}
   else if(a==="chat"){S.sel=id||null;S.view="chat";scrollTo(0,0)}
   else if(a==="chatcam"){pickPhoto(d=>{S.chatImg=d;render()},true);return}
