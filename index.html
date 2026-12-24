@@ -84,6 +84,10 @@ textarea{font:inherit;color:var(--txt);background:var(--card2);border:1px solid 
 .qc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.qc button{font-size:13px;padding:6px 11px;border-radius:99px;background:var(--card2);color:var(--dim)}.qc button.on{background:var(--blue);color:#fff}
 .care dt{font-size:12px;font-weight:700;letter-spacing:.4px;color:var(--dim);text-transform:uppercase;margin:14px 0 3px}.care dd{margin:0;font-size:15px;line-height:1.45}
 .todo{background:#2A1412;border-radius:16px;padding:12px 14px;margin-top:10px;font-size:14px;line-height:1.45}.todo b{color:#FF8A80}
+#pickkey{position:fixed;z-index:50;left:0;right:0;top:56%;bottom:0;background:#1C1C1E;padding:12px 16px;overflow:auto;color:#fff}
+#pickkey .t{font-weight:700;font-size:18px;margin-bottom:8px}#pickkey .g{display:grid;gap:6px}#pickkey .two{grid-template-columns:1fr 1fr}
+#pickkey .k{display:flex;align-items:baseline;gap:12px;min-width:0;background:#2C2C2E;border-radius:12px;padding:10px 14px;font-size:20px}#pickkey .k b{color:#FFE066;white-space:nowrap}#pickkey .k span{min-width:0;overflow-wrap:anywhere}
+#pickkey .two{gap:5px}#pickkey .two .k{font-size:15px;gap:8px;padding:6px 10px}#pickkey .two .k span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pickkey .many .k{font-size:13px;padding:3px 8px}#pickkey .free b{color:#5BE37D}
 .res{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:14px;background:var(--card2);margin-top:8px}.res small{display:block;color:var(--dim);font-style:italic}
 .attr{font-size:11px;color:var(--faint);margin:10px 4px 0;line-height:1.4}
 .empty{text-align:center;color:var(--dim);padding:48px 16px;line-height:1.5}
@@ -710,12 +714,21 @@ function btSay(m){S.btmsg=m;try{const ae=document.activeElement;if(ae&&ae.blur)a
 async function btWrite(ch,bytes){const b=new Uint8Array(bytes);try{await ch.writeValueWithResponse(b)}catch(e){await ch.writeValue(b)}}
 async function btBlink(ch){for(let i=0;i<3;i++){if(i)await new Promise(r=>setTimeout(r,1000));await btWrite(ch,[0xFD,0xFF])}}
 function btValid(d){return d.byteLength>=10&&d.getUint8(7)<=100}
+// Chrome draws its sensor list over the top half of the screen and no page can write in it,
+// so the names sit in the free half below it for as long as that list is open.
+async function chooseSensor(){
+  const k=document.createElement("div");k.id="pickkey";
+  const ps=[...S.plants].sort((a,b)=>(plantCode(a)?0:1)-(plantCode(b)?0:1)||a.name.localeCompare(b.name)),two=ps.length>4;
+  k.innerHTML=`<div class="t">Match the last 4 characters</div><div class="g${two?" two":""}${ps.length>10?" many":""}">${ps.map(p=>`<div class="k"><b>${plantCode(p)||"no code"}</b><span>${esc(p.name)}</span></div>`).join("")}<div class="k free"><b>Any other</b><span>${ps.some(p=>!plantCode(p))?two?"free or no code":"free, or a plant with no code":"free"}</span></div></div>`;
+  document.body.appendChild(k);
+  try{return await navigator.bluetooth.requestDevice(BTFILT)}finally{k.remove()}
+}
 async function phoneScan(){
   S.btc=null;
   const pr=btProblem();
   if(pr){btSay(pr==="secure"?"secure":"This browser cannot use Bluetooth. Use Chrome on an Android phone.");return}
   let dev,step="choosing sensor";
-  try{dev=await navigator.bluetooth.requestDevice(BTFILT)}
+  try{dev=await chooseSensor()}
   catch(e){btSay(/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e));return}
   btSay("Paired with "+(dev.name||"sensor")+". Connecting, keep the phone next to it...");
   try{
@@ -800,7 +813,7 @@ function btCard(){
   const c=S.btc;if(!c)return "";
   const box=h=>`<div id="btcard" class="msg" style="padding-bottom:14px;margin-top:12px">${h}</div>`;
   if(c.plant){const p=S.plants.find(x=>x.id===c.plant);if(!p)return "";
-    return box(`<b>Already in use by ${esc(p.name)}</b><div class="note" style="margin:2px 0 8px">${btVals(c.v)}${p.sensor.startsWith("phone_")?" Saved to this plant.":""}</div>${plantRow(p,"open")}<button class="btn" data-a="phonescan">Pick another sensor</button>${c.asked?"":`<button class="btn alt" data-a="btwrong">Not this plant's sensor</button>`}`)}
+    return box(`<b>Already in use by ${esc(p.name)}</b><div class="note" style="margin:2px 0 8px">${btVals(c.v)}${p.sensor.startsWith("phone_")?" Saved to this plant.":""}</div>${plantRow(p,"open")}${plantCode(p)?"":`<label class="f">Which code did you tap? Last 4 characters, asked once</label><input data-f="code" data-id="${esc(p.id)}" placeholder="e.g. E0:19" autocapitalize="characters" autocomplete="off" value="${esc(p.code||"")}">`}<button class="btn" data-a="phonescan">Pick another sensor</button>${c.asked?"":`<button class="btn alt" data-a="btwrong">Not this plant's sensor</button>`}`)}
   const un=S.plants.filter(p=>!p.bt),rest=S.plants.filter(p=>p.bt),rows=l=>l.map(p=>plantRow(p,"btlink")).join("");
   return box(`<b>${un.length?"Is this sensor new?":"New sensor"}</b><div class="note" style="margin:2px 0 0">${btVals(c.v)}${c.b?"":" I could not read this sensor's clock, so I cannot recognise it by myself."}</div>
    <label class="f">Its code in Chrome's list, last 4 characters (optional)</label><input data-c="btcode" placeholder="e.g. E0:19" autocapitalize="characters" autocomplete="off" value="${esc(c.code)}">
@@ -810,7 +823,7 @@ function btCard(){
 }
 async function phoneBlink(key){
   const pr=btProblem();if(pr){S.btmsg=pr==="secure"?"secure":"This browser cannot use Bluetooth.";render();return}
-  try{const dev=S_dev[key]||await navigator.bluetooth.requestDevice(BTFILT);flash("Connecting. Watch the light on the sensor.");const g=await dev.gatt.connect();
+  try{const dev=S_dev[key]||await chooseSensor();flash("Connecting. Watch the light on the sensor.");const g=await dev.gatt.connect();
     const mc=await (await g.getPrimaryService(MF.svc)).getCharacteristic(MF.mode);await btBlink(mc);
     try{g.disconnect()}catch(e){}flash("The sensor light should have flashed 3 times.")}
   catch(e){flash("Blink failed: "+(e.message||e))}
