@@ -254,6 +254,9 @@ const NAMES=[...new Set([...PRESETS.filter(x=>x.key!=="other").map(x=>x.name),"M
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
           set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const settings=Object.assign({token:"",auth:null,haUrl:"",demo:null,identifyUrl:"",chatUrl:""},LS.get("ph.settings",{}));
+/* Plant Hub photo relay on Windmill. No token: the Pl@ntNet key stays on the server. A device can override it in Settings. */
+const IDENTIFY_URL="https://windmill.designhero.tv/api/r/planthub-identify";
+const identifyUrl=()=>(settings.identifyUrl||"").trim()||IDENTIFY_URL;
 const saveSettings=()=>LS.set("ph.settings",settings);
 
 /* ---------- demo data ---------- */
@@ -440,12 +443,13 @@ async function wikiInfo(x){
   render();
 }
 async function identify(dataUrl){
-  if(!settings.identifyUrl){S.identify={err:"Plant identification is not connected yet. You can still pick the plant by name below."};render();return}
   S.identify={busy:true};render();
   try{
-    const r=await fetch(settings.identifyUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({image:dataUrl.split(",")[1]})});
+    const r=await fetch(identifyUrl(),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({image:dataUrl.split(",")[1]})});
     if(!r.ok)throw new Error("service answered "+r.status);
-    const res=normIdent(await r.json());
+    const j=await r.json();
+    if(j&&j.ok===false&&j.status!==404)throw new Error(j.error==="daily limit reached"?"today's free photo limit is used up, try again tomorrow":j.error==="plantnet_unreachable"||j.error==="plantnet_http"?"Pl@ntNet did not answer, try again in a minute":(j.error||"unknown error"));
+    const res=normIdent(j);
     S.identify=res.length?{results:res,photo:dataUrl}:{err:"No match. Try a clear photo of one leaf or flower, or pick the name below."};
     if(res.length)res.forEach(wikiInfo);
   }catch(e){S.identify={err:"Identification failed: "+e.message}}
@@ -603,8 +607,9 @@ function vSettings(){
    <button class="btn alt" data-a="demo">${isDemo()?"Switch demo off":"Switch demo on"}</button></div>
   <div class="sect"><div style="font-weight:600;margin-bottom:4px">Plant identification</div>
    <label class="f" style="margin-top:8px">Plant Doctor AI address (optional)</label><input data-s="chatUrl" placeholder="Not connected yet" value="${esc(settings.chatUrl)}">
-   <label class="f" style="margin-top:8px">Pl@ntNet proxy address (optional)</label><input data-s="identifyUrl" placeholder="Not connected yet" value="${esc(settings.identifyUrl)}">
-   <div class="note">Receives the photo as JSON ({image: base64}) and answers with Pl@ntNet results or a list of names. Without it you can still add plants by typing the name.</div></div>`;
+   <div class="note" style="margin-top:8px">Photo identification is connected. Nothing to fill in.</div>
+   <label class="f" style="margin-top:8px">Use another identification address (optional)</label><input data-s="identifyUrl" placeholder="Built in" value="${esc(settings.identifyUrl)}">
+   <div class="note">Receives the photo as JSON ({image: base64}) and answers with Pl@ntNet results or a list of names. Leave it empty to use the built in one.</div></div>`;
 }
 
 /* ---------- Plant Doctor chat ---------- */
