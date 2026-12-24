@@ -134,6 +134,10 @@ h1,.nm,.n,.rh,.say,.btn,.sect>div:first-child{font-family:Fredoka,-apple-system,
 .typing i{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:var(--dim);animation:ty 1.2s cubic-bezier(.4,0,.6,1) calc(var(--t) + var(--n)*.16s) infinite}
 .fly{left:0;top:0;width:16px;height:14px;animation:fl 26s linear var(--t) infinite}.fly:before,.fly:after{content:"";position:absolute;top:0;width:8px;height:12px;background:#FFB3C6;border-radius:70% 40% 60% 60%;animation:wg .32s linear var(--t) infinite alternate}.fly:before{left:0;transform-origin:100% 50%}.fly:after{right:0;transform-origin:0 50%;border-radius:40% 70% 60% 60%}
 .glow{width:5px;height:5px;border-radius:50%;background:#E8F58A;box-shadow:0 0 8px 3px #E8F58A80;animation:gw 9s cubic-bezier(.45,.05,.55,.95) calc(var(--t) - var(--n)*3.1s) infinite}
+.ask{position:relative}.ask textarea{padding-right:64px}.micb{position:absolute;right:9px;top:50%;width:46px;height:46px;margin-top:-26px;border-radius:50%;background:#6FBF5A;display:grid;place-items:center;transition:transform .16s cubic-bezier(.2,.8,.3,1)}.micb:active{transform:scale(.92)}.micb svg{width:24px;height:24px;fill:none;stroke:#10200F;stroke-width:2;stroke-linecap:round}.micb rect{fill:#10200F}
+.asks{position:absolute;right:14px;bottom:7px;display:flex;align-items:center;gap:6px;padding:7px 14px 7px 9px;border-radius:99px;background:#93D67B;color:#10200F;font:600 15px Fredoka,sans-serif}.asks svg{width:20px;height:20px;fill:none;stroke:#10200F;stroke-width:2;stroke-linecap:round}.asks rect{fill:#10200F}
+.voice{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;border-radius:28px 28px 0 0;background:var(--card)}.voice .row{grid-column:1/-1}.vt b{font:600 21px Fredoka,sans-serif}.vt div{color:var(--dim);line-height:1.4;margin-top:4px;max-height:5.6em;overflow:auto;overflow-wrap:anywhere}
+.s-talk{transform-origin:60px 93px;animation:tk .42s cubic-bezier(.45,.05,.55,.95) var(--t) infinite alternate}.sp .s-ear{stroke:#93D67B;animation:tw 1.2s cubic-bezier(.4,0,.6,1) calc(var(--t) + var(--n)*.2s) infinite}.m-listen .s-l{transform:rotate(8deg)}.m-listen .s-r{transform:rotate(-8deg)}
 #cheer{position:fixed;inset:0;z-index:30;display:grid;place-items:center;pointer-events:none;background:#0d140ef0;animation:fd 2.7s linear both}
 #cheer .st{position:relative;width:240px;height:270px}#cheer .sp{position:absolute;left:30px;bottom:0}#cheer .cap{position:absolute;left:-40px;right:-40px;bottom:-44px;text-align:center;font:600 20px Fredoka,sans-serif}
 #cheer .can{position:absolute;right:-22px;top:-26px;animation:cn 2.5s cubic-bezier(.3,.7,.3,1) both;transform-origin:70% 60%}
@@ -143,7 +147,7 @@ h1,.nm,.n,.rh,.say,.btn,.sect>div:first-child{font-family:Fredoka,-apple-system,
 #cheer .h{position:absolute;color:#FF8FA3;font-size:24px;animation:ht 1.1s cubic-bezier(.2,.7,.4,1) calc(1.6s + var(--n)*.14s) both}
 .heart{position:absolute;left:58px;bottom:120px;z-index:2;color:#FF8FA3;font-size:20px;pointer-events:none;animation:ht .9s cubic-bezier(.2,.7,.4,1) both}
 @keyframes up{from{opacity:0;transform:translateY(12px)}}@keyframes gx{from{transform:scaleX(0)}}@keyframes gy{from{transform:scaleY(0)}}@keyframes dl{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
-@keyframes ty{0%,60%,100%{transform:none}30%{transform:translateY(-5px)}}@keyframes wg{from{transform:scaleX(1)}to{transform:scaleX(.25)}}
+@keyframes tk{from{transform:scaleY(.25)}to{transform:scaleY(1.1)}}@keyframes ty{0%,60%,100%{transform:none}30%{transform:translateY(-5px)}}@keyframes wg{from{transform:scaleX(1)}to{transform:scaleX(.25)}}
 @keyframes fl{0%{transform:translate(-30px,90px)}12%{transform:translate(70px,40px)}22%{transform:translate(150px,62px)}34%{transform:translate(230px,18px)}46%{transform:translate(330px,50px)}60%,100%{transform:translate(1100px,10px)}}
 @keyframes gw{0%,100%{opacity:0;transform:none}30%{opacity:1}50%{opacity:.2;transform:translate(26px,-22px)}75%{opacity:1;transform:translate(8px,-36px)}}
 @keyframes fd{0%{opacity:0}8%,88%{opacity:1}100%{opacity:0}}@keyframes cn{0%{opacity:0;transform:translate(30px,-16px)}18%{opacity:1;transform:none}26%,52%{transform:rotate(-34deg)}66%{opacity:1;transform:none}80%,100%{opacity:0;transform:translate(30px,-16px)}}
@@ -1064,11 +1068,11 @@ const SPROUT=(sz,mood)=>{
   const shut=`<path d="M40 89q5 4 10 0M70 89q5 4 10 0" class="ln"/>`;
   const eyes=m==="sleep"?shut:m==="sun"?`<path d="M35 82h22q0 13-10 13t-11-9zM63 82h22l-1 4q-1 9-11 9t-10-13zM56 84h8" fill="${ink}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/><path d="M40 85l4 5M68 85l4 5" stroke="#fff" stroke-width="1.6" opacity=".7"/>`:
     `<g class="s-eyes">${m==="think"?eye(47,85)+eye(77,85):m==="dim"?eye(45,86)+eye(75,86):eye(45,88)+eye(75,88)}</g>${m==="dry"?`<path d="M38 79l9-3M82 79l-9-3" class="ln"/>`:""}`;
-  const mouth={dry:`<path d="M53 98q7-6 14 0" class="ln"/>`,sleep:`<ellipse cx="60" cy="96" rx="3" ry="2.6" fill="${ink}" class="s-breath"/>`,think:`<path d="M56 97h8" class="ln"/>`,dim:`<path d="M55 97q5-3 10 0" class="ln"/>`,sun:`<path d="M54 99q6 4 12 0" class="ln"/>`,lost:`<path d="M53 97q3.5-3 7 0t7 0" class="ln"/>`}[m]||`<path d="M52 94q8 8 16 0" class="ln"/>`;
+  const mouth={dry:`<path d="M53 98q7-6 14 0" class="ln"/>`,sleep:`<ellipse cx="60" cy="96" rx="3" ry="2.6" fill="${ink}" class="s-breath"/>`,think:`<path d="M56 97h8" class="ln"/>`,dim:`<path d="M55 97q5-3 10 0" class="ln"/>`,sun:`<path d="M54 99q6 4 12 0" class="ln"/>`,lost:`<path d="M53 97q3.5-3 7 0t7 0" class="ln"/>`,talk:`<ellipse cx="60" cy="96" rx="6" ry="5" fill="${ink}" class="s-talk"/>`,listen:`<path d="M55 96q5 4 10 0" class="ln"/>`}[m]||`<path d="M52 94q8 8 16 0" class="ln"/>`;
   const extra={dry:`<path d="M92 70q6 9 0 12q-6-3 0-12z" fill="#7CC8F2" class="s-drop"/>`,sun:`<path d="M95 68q5 8 0 10q-5-2 0-10z" fill="#7CC8F2" class="s-drop"/>`,
     sleep:[0,1,2].map(i=>`<text x="${102+i*6}" y="${44-i*13}" font-size="${11+i*3}" class="s-z" style="--n:${i}">z</text>`).join(""),
     think:[0,1,2].map(i=>`<circle cx="${92+i*8}" cy="${60-i*9}" r="${2.2+i}" fill="#E9F3DC" class="s-dot" style="--n:${i}"/>`).join(""),
-    lost:`<text x="94" y="58" font-size="22" class="s-q">?</text>`,love:`<path d="M96 58c-7-6-4-12 0-8c4-4 7 2 0 8z" fill="#FF8FA3" class="s-drop up"/>`}[m]||"";
+    lost:`<text x="94" y="58" font-size="22" class="s-q">?</text>`,listen:[0,1,2].map(i=>`<path d="M${100+i*6} ${74-i*4}q${6+i*2} ${10+i*4} 0 ${20+i*8}" class="ln s-ear" style="--n:${i}"/>`).join(""),love:`<path d="M96 58c-7-6-4-12 0-8c4-4 7 2 0 8z" fill="#FF8FA3" class="s-drop up"/>`}[m]||"";
   return `<svg class="sp ${m?"m-"+m:""}" width="${sz}" height="${sz}" viewBox="0 0 120 130" aria-hidden="true"><g class="s-body"><use href="#spPot"/><g class="s-l"><g class="s-sw"><use href="#sp${m==="dry"?"D":""}L"/></g></g><g class="s-r"><g class="s-sw b"><use href="#sp${m==="dry"?"D":""}R"/></g></g><g transform="translate(0 -2.5)">${eyes}${mouth}</g></g>${extra}</svg>`;
 };
 function moodOf(p,s){
@@ -1097,7 +1101,7 @@ function scene(list){
   const more=bad.length>1?`${bad.length-1} more ${bad.length===2?"plant needs":"plants need"} you`:next?`Next watering: ${esc(next.p.name)}, ${dayName(next.d)}`:"";
   return `<div class="scene ${sky}"><div class="win">${sky==="night"?`<i class="moon"></i>${[[12,20],[30,52],[47,16],[66,40],[88,60],[78,14]].map(([x,y],i)=>`<i class="star" style="left:${x}%;top:${y}%;--n:${i}"></i>`).join("")}`:`<i class="sunb"></i>`}<i class="cloud"></i><i class="cloud b"></i>${rain?[...Array(9)].map((_,i)=>`<i class="drop" style="left:${6+i*11}%;--n:${i*7%9}"></i>`).join(""):""}${sky==="night"?[[18,54],[52,64],[80,58]].map(([x,y],i)=>`<i class="glow" style="left:${x}%;top:${y}%;--n:${i}"></i>`).join(""):rain?"":`<i class="fly"></i>`}<svg class="hills" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40V22Q40 2 90 20T200 12V40Z"/><path class="f" d="M0 40V32Q60 14 120 30T200 26V40Z"/></svg></div>
    <div class="sill"></div><button class="who" data-a="hop" aria-label="Sprout">${SPROUT(124,mood)}</button>
-   <${f?`button data-a="open" data-id="${esc(f.p.id)}"`:"div"} class="say"><span id="say">${text}</span>${more?`<small>${more}</small>`:""}</${f?"button":"div"}></div>`;
+   <${f?`button data-a="open" data-id="${esc(f.p.id)}"`:"div"} class="say"><span id="say">${text}</span>${more?`<small>${more}</small>`:""}</${f?"button":"div"}><button class="asks" data-a="vhome">${MIC.match(/<svg.*svg>/)[0]}Talk to Sprout</button></div>`;
 }
 const calm=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const CAN='<svg class="can" width="104" height="84" viewBox="0 0 104 84" aria-hidden="true"><path d="M78 24q24-2 20 22t-24 22" fill="none" stroke="#5E9FC4" stroke-width="7" stroke-linecap="round"/><path d="M42 52L10 26" stroke="#5E9FC4" stroke-width="9" stroke-linecap="round"/><path d="M2 30L16 14" stroke="#7DBBDD" stroke-width="7" stroke-linecap="round"/><path d="M38 26h42l5 46q0 8-8 8H41q-8 0-8-8z" fill="#7DBBDD"/><path d="M68 26h12l5 46q0 8-8 8h-8q6-20-1-54z" fill="#5E9FC4" opacity=".6"/><ellipse cx="59" cy="26" rx="21" ry="5" fill="#3F7898"/></svg>';
@@ -1137,16 +1141,68 @@ function offlineReply(p,q){
   if(/low|high/.test(lightVerdict(p).k)) t+="Light: "+c.light+" ";
   return t+"(Basic answer from the sensor only.)";
 }
-async function chatSend(){
+/* ---------- talking with Sprout: the browser turns speech into text and reads the answer aloud ---------- */
+const MIC=`<button class="micb" data-a="vstart" aria-label="Talk to Sprout"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>`;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const V={on:false,st:"",run:0,rec:null}; // st: listen, think, talk. run changes on every stop, so late events are ignored
+const vLang=()=>/^en/i.test(navigator.language||"")?navigator.language:"en-US";
+function voiceStop(msg){
+  const was=V.on;V.on=false;V.st="";V.run++;clearTimeout(V.timer);
+  try{V.rec&&V.rec.abort()}catch(e){}V.rec=null;if(window.speechSynthesis)speechSynthesis.cancel();
+  if(msg)flash(msg);else if(was)render();
+}
+function voiceStart(){
+  if(!SR){flash("This browser cannot listen. Use Chrome, or the microphone on your keyboard.");return}
+  V.on=true;V.run++;
+  // a silent sentence inside the tap allows the answer to be spoken later
+  if(window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}
+  voiceListen();
+}
+function voiceListen(){
+  const run=V.run,r=new SR();let text="",err="";
+  V.rec=r;V.st="listen";S.draft="";r.lang=vLang();r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+  r.onresult=e=>{if(run!==V.run)return;text=[...e.results].map(x=>x[0].transcript).join(" ").replace(/\s+/g," ").trim();const el=document.getElementById("heard");if(el)el.textContent=text};
+  r.onerror=e=>{err=e.error};
+  r.onend=()=>{
+    if(run!==V.run)return;V.rec=null;
+    if(text){S.draft=text;V.st="think";sayAloud("Let me check.",()=>{});chatSend(true);return}
+    voiceStop(err==="not-allowed"||err==="service-not-allowed"?(window.isSecureContext?"Allow the microphone for Plant Hub in your browser, then tap the microphone again.":"The microphone only works on plants.designhero.shop."):
+      err==="audio-capture"?"No microphone found.":err==="network"?"Speech needs an internet connection.":err&&err!=="no-speech"&&err!=="aborted"?"I could not listen: "+err:"");
+  };
+  try{r.start()}catch(e){voiceStop("I could not listen: "+e.message);return}
+  render();
+}
+function sayAloud(text,done){
+  const run=V.run,sy=window.speechSynthesis;if(!sy){done();return}
+  // short pieces, because Chrome stops long speech halfway
+  const l=(text.replace(/https?:\S+/g,"").replace(/[*_#`>|]/g,"").replace(/(\d)\s*%/g,"$1 percent").replace(/\blx\b/g,"lux").match(/[^.!?\n]+[.!?]*/g)||[]).map(x=>x.trim()).filter(Boolean);
+  const next=()=>{
+    if(run!==V.run)return;const t=l.shift();if(!t){done();return}
+    let fin=false;const go=()=>{if(fin)return;fin=true;clearTimeout(V.timer);next()},u=new SpeechSynthesisUtterance(t);
+    const lang=vLang(),v=sy.getVoices().find(x=>x.lang.replace("_","-")===lang&&x.default)||sy.getVoices().find(x=>x.lang.replace("_","-")===lang);
+    u.lang=lang;if(v)u.voice=v;u.pitch=1.25;u.rate=1.02;u.onend=u.onerror=go;V.timer=setTimeout(go,4000+t.length*130);sy.speak(u);
+  };next();
+}
+// the answer is in: read it, then listen again until nobody speaks
+function voiceAnswer(reply){
+  if(!V.on)return;const l=V.rec;V.rec=null;if(window.speechSynthesis)speechSynthesis.cancel();clearTimeout(V.timer);V.run++;try{l&&l.abort()}catch(e){}V.st="talk";render();sayAloud(reply,()=>{if(V.on)voiceListen()});
+}
+function voicePanel(){
+  const t={listen:["Listening…","Say your question."],think:["Thinking…",esc((CH.get(S.sel||"all").filter(m=>m.r==="u").pop()||{}).t||"")],talk:["Sprout is talking","Afterwards I listen again."]}[V.st]||["",""];
+  return `<div class="composer voice">${SPROUT(104,V.st)}<div class="vt"><b>${t[0]}</b><div id="heard">${t[1]}</div></div><div class="row"><button class="btn red" data-a="vstop">Stop</button>${V.st==="talk"?`<button class="btn" data-a="vskip">Ask now</button>`:""}</div></div>`;
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&V.on)voiceStop()});
+
+async function chatSend(spoken){
   const p=plants().find(x=>x.id===S.sel),key=p?p.id:"all";
   const text=(S.draft||"").trim(),img=S.chatImg||"";
-  if(!text&&!img||S.chatBusy)return;
+  if(!text&&!img||S.chatBusy){if(spoken)voiceStop("Sprout is still thinking about your last question.");return}
   const msgs=CH.get(key);msgs.push({r:"u",t:text||"(photo)",img:img?1:0});
   S.draft="";S.chatImg="";S.chatBusy=true;CH.set(key,msgs);render();scrollTo(0,document.body.scrollHeight);
   let reply="";
   try{
     {
-      const body={messages:msgs.map(m=>({role:m.r==="u"?"user":"assistant",content:m.t})),
+      const body={messages:msgs.map(m=>({role:m.r==="u"?"user":"assistant",content:m.t+(spoken&&m===msgs[msgs.length-1]?" (I asked this by voice and your answer is read aloud. Answer in at most 3 short sentences, no lists.)":"")})),
         plants:p?[plantFacts(p)]:plants().map(plantFacts),image:img?img.split(",")[1]:null};
       const r=await fetch(chatUrl(),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       if(!r.ok)throw new Error("HTTP "+r.status);
@@ -1157,7 +1213,7 @@ async function chatSend(){
       if(!reply)throw new Error("empty answer");
     }
   }catch(e){reply="I could not reach the plant doctor ("+(e.message||e)+"). "+offlineReply(p,text)}
-  const m2=CH.get(key);m2.push({r:"a",t:reply});CH.set(key,m2);S.chatBusy=false;render();scrollTo(0,document.body.scrollHeight);
+  reply=reply.replace(/\*\*|__/g,"");const m2=CH.get(key);m2.push({r:"a",t:reply});CH.set(key,m2);S.chatBusy=false;render();scrollTo(0,document.body.scrollHeight);if(spoken)voiceAnswer(reply);
 }
 function vChat(){
   const p=plants().find(x=>x.id===S.sel),key=p?p.id:"all",msgs=CH.get(key);
@@ -1165,10 +1221,10 @@ function vChat(){
   return `<button class="back" data-a="${p?"open":"home"}" data-id="${p?esc(p.id):""}">${ico.back} ${p?esc(p.name):"Plants"}</button>
   <div style="display:flex;align-items:center;gap:10px;margin:0 4px 2px">${SPROUT(76,S.chatBusy?"think":"")}<h1 style="font-size:28px;margin:0;letter-spacing:-.5px">Sprout</h1></div>
   <div class="sub" style="margin-bottom:10px">${p?"I can see this plant's sensor readings and any photo you add.":"I can see the sensor readings of all your plants."}</div>
-  <div class="chat">${msgs.length?msgs.map(m=>m.r==="a"?`<div class="arow">${SPROUT(30)}<div class="bub a">${esc(m.t)}</div></div>`:`<div class="bub u">${m.img?'<div class="ph1">Photo sent</div>':""}${esc(m.t)}</div>`).join(""):`<div class="note" style="margin:8px 4px">Hi, I am Sprout. Try: "Why are the leaves yellow?" or "Is it getting enough light?" You can attach a photo.</div>`}${S.chatBusy?`<div class="arow">${SPROUT(30,"think")}<div class="bub a typing" aria-label="Thinking"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i></div></div>`:""}</div>
-  <div class="composer">${S.chatImg?`<div class="note" style="margin:0 0 6px">Photo attached. <button class="lnk" data-a="chatnoimg">Remove</button></div>`:""}
-   <textarea data-c="draft" rows="2" placeholder="${esc(hint)}">${esc(S.draft||"")}</textarea>
-   <div class="row" style="margin-top:6px"><button class="btn alt" data-a="chatcam" style="margin-top:0">Take photo</button><button class="btn alt" data-a="chatpic" style="margin-top:0">Choose photo</button><button class="btn" data-a="chatsend" style="margin-top:0">Send</button></div></div>`;
+  <div class="chat">${msgs.length?msgs.map(m=>m.r==="a"?`<div class="arow">${SPROUT(30)}<div class="bub a">${esc(m.t)}</div></div>`:`<div class="bub u">${m.img?'<div class="ph1">Photo sent</div>':""}${esc(m.t)}</div>`).join(""):`<div class="note" style="margin:8px 4px">Hi, I am Sprout. Try: "Why are the leaves yellow?" or "Is it getting enough light?" You can attach a photo, or tap the microphone and talk to me.</div>`}${S.chatBusy?`<div class="arow">${SPROUT(30,"think")}<div class="bub a typing" aria-label="Thinking"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i></div></div>`:""}</div>
+  ${V.on?voicePanel():`<div class="composer">${S.chatImg?`<div class="note" style="margin:0 0 6px">Photo attached. <button class="lnk" data-a="chatnoimg">Remove</button></div>`:""}
+   <div class="ask"><textarea data-c="draft" rows="2" placeholder="${esc(hint)}">${esc(S.draft||"")}</textarea>${MIC}</div>
+   <div class="row" style="margin-top:6px"><button class="btn alt" data-a="chatcam" style="margin-top:0">Take photo</button><button class="btn alt" data-a="chatpic" style="margin-top:0">Choose photo</button><button class="btn" data-a="chatsend" style="margin-top:0">Send</button></div></div>`}`;
 }
 
 /* ---------- Phone as Bluetooth reader (Android Chrome) ---------- */
@@ -1384,6 +1440,7 @@ function render(){
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-a]");if(!t)return;const a=t.dataset.a,id=t.dataset.id;
+  if(V.on&&(a==="open"||a==="home"))voiceStop();
   if(a==="open"){S.sel=id;S.view="detail";S.identify=null;S.hsel=null;scrollTo(0,0)}
   else if(a==="home"){S.view="home";S.identify=null}
   else if(a==="settings"){S.view="settings";S.mn=null;if(!isDemo()&&S.ha==="online")mornLoad()}
@@ -1416,6 +1473,10 @@ document.addEventListener("click",e=>{
   else if(a==="chatpic"){pickPhoto(d=>{S.chatImg=d;render()});return}
   else if(a==="chatnoimg"){S.chatImg=""}
   else if(a==="chatsend"){chatSend();return}
+  else if(a==="vstart"){voiceStart();return}
+  else if(a==="vhome"){S.sel=null;S.view="chat";scrollTo(0,0);render();voiceStart();return}
+  else if(a==="vstop"){voiceStop();return}
+  else if(a==="vskip"){V.run++;clearTimeout(V.timer);speechSynthesis.cancel();voiceListen();return}
   else if(a==="login"){loginHA();return}
   else if(a==="reset"){settings.token="";settings.auth=null;settings.haUrl="";saveSettings();try{ws&&ws.close()}catch(e){}S.ha="idle";flash("Signed out. Tap Sign in with Home Assistant.")}
   else if(a==="connect"){saveSettings();S.view="home";connectHA()}
