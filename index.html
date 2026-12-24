@@ -925,7 +925,7 @@ async function selfUpdate(){
     const t=await r.text(),mine=[...document.querySelectorAll("script:not([src])")].pop().textContent;
     if(!t.includes("<title>Plant Hub")||!t.trimEnd().endsWith("</html>")||t.includes(mine))return;
     if(S.view!=="home"||Date.now()-(+sessionStorage.getItem("ph.upd")||0)<120000)return;
-    sessionStorage.setItem("ph.upd",Date.now());location.replace(location.pathname);
+    sessionStorage.setItem("ph.upd",Date.now());location.reload(); // a reload also renews the copy Chrome opens next time
   }catch(e){}
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")selfUpdate()});
