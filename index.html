@@ -743,7 +743,12 @@ function pushPlants(){
       const v=onTop(rv,c);if(JSON.stringify(v).length>3500000){pushing=false;flash("Too many photos to share. Remove a few plant photos.");return}
       if(!wsCall({type:"frontend/set_system_data",key:SYS_KEY,value:v},m=>{if(!m.success){fail((m.error&&m.error.message)||"this Home Assistant user must be an administrator");return}
         const others=v.length!==S.plants.length||rv.some(p=>!sent[p.id]||(!c.upsert.some(x=>x.id===p.id)&&hash8(JSON.stringify(p))!==sent[p.id]));
-        ok(sent);if(others)pullPlants()}))pushing=false;
+        // No lock on this list: if someone saved in the same moment and put the old plant back, send it again
+        const was=LS.get("ph.base",null)||{};
+        setTimeout(()=>getPlants(r2=>{
+          const there=sig(r2||[]),lost=r2?c.upsert.filter(p=>there[p.id]===was[p.id]&&there[p.id]!==sent[p.id]).map(p=>p.id).concat(c.remove.filter(id=>there[id])):[];
+          if(r2){const b=Object.assign({},sent);for(const id of lost){if(was[id])b[id]=was[id];else delete b[id]}ok(b)}else ok(sent);
+          if(lost.length)pushPlants();else if(others)pullPlants()})||ok(sent),400+Math.random()*400)}))pushing=false;
     });
   },600);
 }
@@ -1540,6 +1545,7 @@ const CMD_KEY="plant_hub_share_cmd",STATE_KEY="plant_hub_share_state",INV_MS=6e5
 const sha256=async s=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,"0")).join("");
 function gotShare(v){
   const old=JSON.stringify([S.sh,S.inv]);S.sh=v;
+  if(v&&S.setup){S.setup="";wsCall({type:"frontend/set_system_data",key:SETUP_KEY,value:null});flash("Sharing is on.")}
   if(S.inv&&(v&&v.used===S.inv.hash||Date.now()>S.inv.exp))S.inv=null;
   if(!GUEST&&v&&v.rev&&v.rev!==rev){const go=rev;rev=v.rev;if(go&&syncReady)pullPlants()}
   if(JSON.stringify([S.sh,S.inv])!==old)render();
@@ -1573,6 +1579,22 @@ async function invite(){
   if(ok&&S.sh&&S.sh.url)S.inv={hash,exp:Date.now()+INV_MS-15000,svg:qrSvg(S.sh.url+"/#j="+s)};
   render();
 }
+// First time only. The key is made in this session and leaves the phone encrypted, only Hero Mini can open it.
+const SETUP_KEY="plant_hub_share_setup",SETUP_PUB="MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAlpnRTxDJZjo+6HPdur8WiTKk4CDEDX8u7CJSKUkKnT61SQvhovieMhWXLHEcbpNI+5hGYl5Or+is7ihJwU1ysZ1QIqWoZX4lgJJpJH7LDniVfVAMRaYQ4fG4ZL7p8Ud4UkUrVyKo6ojlUEifCxIgUk3H6xjAk+tOo8YqoYSuc5YQS4O24dssYZXB7vULr/Mi1IiatcfyLEae1LIdNd8Owokya1addlKQ2i9KTUW/UjZQ8hdDlKZn11F5xGOrCL6KRTofKy0EfQn3u2rR2kSbcX61bs/Y7Ua+yMtLkFN0sp69F7OB2CBJsDVJ1PB6Ajh64weQ5r1e8b7JNpCH29sDctacakTMdycT+UC568yqNwdKmGQtRWyUuCL/UbHni3go2xY1k40iez64OBh/asOT5ztmg01k4vm8JR7wkGy7keRVeFficIigTWhw+JixPTOpYzIAdmEb+AHN+qFYNQDxJfdt8oaUycyBsrQ2qIyYE8JQCMOWyzOCU2xMlGlmAbRD+8Z99oL3xzCyrWltlS1oaVuHYSC62d6HGWY4X7EqntMSvtUixlhukZPPIsVj9w0wBp9/KdIEYObznl8nLNuZJ887v8cyqhz9O5XsOJqJ1vy/isaKnBMWelZ6uORWYfKad87qzxr1NTSMNzuodN19Uzl0VutXGR+IcNr9QP13slECAwEAAQ==";
+async function shareOn(){
+  if(S.setup||S.sh)return;
+  if(!window.isSecureContext||!crypto.subtle){flash("Open Plant Hub through its https address to turn this on.");return}
+  S.setup="busy";render();
+  const ask=o=>new Promise((ok,no)=>{const t=setTimeout(()=>no(new Error("Home Assistant did not answer")),15000);if(!wsCall(o,m=>{clearTimeout(t);m.success?ok(m.result):no(new Error((m.error&&m.error.message)||"refused"))})){clearTimeout(t);no(new Error("not connected"))}});
+  try{
+    const pub=await crypto.subtle.importKey("spki",Uint8Array.from(atob(SETUP_PUB),c=>c.charCodeAt(0)),{name:"RSA-OAEP",hash:"SHA-256"},false,["encrypt"]);
+    const k=await ask({type:"auth/long_lived_access_token",client_name:"Plant Hub sharing "+new Date().toISOString().slice(0,19),lifespan:3650});
+    const c=new Uint8Array(await crypto.subtle.encrypt({name:"RSA-OAEP"},pub,new TextEncoder().encode(k)));
+    await ask({type:"frontend/set_system_data",key:SETUP_KEY,value:{t:Date.now(),data:btoa(String.fromCharCode(...c))}});
+    S.setup="wait";
+  }catch(e){S.setup="";flash("Not turned on: "+(e.message||e))}
+  render();
+}
 function waitBox(){
   if(isDemo()||!canShare()||!S.sh)return "";
   return (S.sh.pending||[]).map(d=>`<div class="sect" style="margin:12px 0"><div style="font-weight:700;font-size:18px">${esc(d.name)} wants to join</div>
@@ -1584,7 +1606,7 @@ function waitBox(){
 }
 function shareCard(){
   const sh=S.sh,pp=sh&&sh.people||[];
-  if(!GUEST&&!sh)return `<div class="sect"><div style="font-weight:600;margin-bottom:4px">Share Plant Hub</div><div class="note" style="margin:0">Sharing is not set up on Hero Mini yet.</div></div>`;
+  if(!GUEST&&!sh)return `<div class="sect"><div style="font-weight:600;margin-bottom:4px">Share Plant Hub</div>${S.setup==="wait"?`<div class="note" style="margin:0">Done on this phone. Now write <b>tapped</b> to Claude in the chat, and Hero Mini starts it.</div>`:`<div class="note" style="margin:0">Let your family, a gardener or a maid use the plants with a QR code, and nothing else in the house. One tap, needed once: it gives the sharing service on Hero Mini its own Home Assistant key.</div><button class="btn" data-a="shareon">${S.setup==="busy"?"One moment…":"Turn on sharing"}</button>`}</div>`;
   return waitBox()+`<div class="sect"><div style="font-weight:600;margin-bottom:4px">Share Plant Hub</div><div class="note" style="margin:0">Gives someone the plants only, nothing else in the house. You approve their phone after they scan.</div>
    ${S.inv?`${S.inv.svg}<div class="note" style="text-align:center">Scan with the phone's camera. Works once, until ${new Date(S.inv.exp).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}.</div><button class="btn alt" data-a="inviteoff">Hide the code</button>`:`<button class="btn" data-a="invite">${S.invBusy?"Making the code…":"Share with a QR code"}</button>`}</div>
    ${pp.length?`<div class="sect"><div style="font-weight:600;margin-bottom:4px">People</div>${pp.map(d=>`<div class="res" style="display:flex;gap:12px;align-items:center"><span style="min-width:0;flex:1"><b>${esc(d.name)}</b><small style="font-style:normal">${d.share?"Can change plants and share":d.role==="full"?"Can change plants":"View only"}${d.by&&d.by!=="owner"?" · let in by "+esc(d.by):""}</small></span>${GUEST&&d.share?"":`<button class="lnk" style="color:var(--bad)" data-a="unshare" data-dev="${esc(d.id)}">Remove</button>`}</div>`).join("")}</div>`:""}`;
@@ -1673,6 +1695,7 @@ document.addEventListener("click",e=>{
   else if(a==="join"){guestJoin();return}
   else if(a==="keep"){guestKey();return}
   else if(a==="keepno"){LS.set("ph.kept",1)}
+  else if(a==="shareon"){shareOn();return}
   else if(a==="invite"){invite();return}
   else if(a==="inviteoff"){S.inv=null}
   else if(a==="decide"){share({do:"decide",dev:t.dataset.dev,role:t.dataset.v});return}

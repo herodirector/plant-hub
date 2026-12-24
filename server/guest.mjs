@@ -110,6 +110,7 @@ function cleanPlant(p, old, keys) {
     o.photo = p.photo || "";
   }
   if (p.sensor !== old?.sensor) o.sensor = p.sensor && keys.has(p.sensor) ? p.sensor : old?.sensor || "";
+  o.sensor = o.sensor || ""; o.photo = o.photo || ""; // the app expects both
   if (typeof p.code === "string" && /^[0-9A-Fa-f: -]{0,17}$/.test(p.code)) o.code = p.code;
   return o;
 }
@@ -119,13 +120,20 @@ const patch = ({upsert = [], remove = []}) => oneByOne(async () => {
   if (!Array.isArray(upsert) || !Array.isArray(remove) || upsert.length > 200 || remove.length > 200) throw fail("bad", "Too many changes at once");
   const {keys} = await plantStates(), list = await getData(K_PLANTS) || [];
   if (!Array.isArray(list)) throw fail("bad", "The plant list could not be read", 502);
-  let next = list.filter(p => !remove.includes(p.id));
-  for (const p of upsert) {
-    const i = next.findIndex(x => x.id === p?.id), o = cleanPlant(p, next[i], keys);
-    if (i < 0) next.push(o); else next[i] = o;
+  const made = upsert.map(p => { const old = list.find(x => x.id === p?.id); return {id: p?.id, was: JSON.stringify(old), now: cleanPlant(p, old, keys)} });
+  let base = list, todo = made, gone = remove.filter(id => list.some(p => p.id === id));
+  // Home Assistant has no lock on this list. If the owner's app saved in the same moment and put an old plant back, apply it again.
+  for (let n = 0; n < 5; n++) {
+    const next = base.filter(p => !gone.includes(p.id));
+    for (const c of todo) { const i = next.findIndex(x => x.id === c.id); if (i < 0) next.push(c.now); else next[i] = c.now }
+    if (next.length > 200 || JSON.stringify(next).length > MAX_TOTAL) throw fail("bad", "Too many photos to share. Remove a few plant photos.");
+    await setData(K_PLANTS, next);
+    await new Promise(r => setTimeout(r, 300 + Math.random() * 300));
+    base = await getData(K_PLANTS) || [];
+    todo = made.filter(c => { const x = JSON.stringify(base.find(p => p.id === c.id)); return x === c.was && x !== JSON.stringify(c.now) });
+    gone = remove.filter(id => list.some(p => p.id === id) && base.some(p => p.id === id));
+    if (!todo.length && !gone.length) break;
   }
-  if (next.length > 200 || JSON.stringify(next).length > MAX_TOTAL) throw fail("bad", "Too many photos to share. Remove a few plant photos.");
-  await setData(K_PLANTS, next);
   db.rev = Date.now(); save(); publish();
   return {rev: db.rev};
 });
