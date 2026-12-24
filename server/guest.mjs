@@ -211,7 +211,7 @@ const calls = {
 const HEAD = {
   "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "X-Robots-Tag": "noindex", "Cache-Control": "no-store",
   "Strict-Transport-Security": "max-age=31536000",
-  "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https://upload.wikimedia.org; connect-src 'self' https://windmill.designhero.tv https://en.wikipedia.org; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: https://upload.wikimedia.org; connect-src 'self' https://windmill.designhero.tv https://en.wikipedia.org; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
 const cookieOf = t => `__Host-ph=${t}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${t ? 34560000 : 0}`;
 const deviceOf = req => { const t = /(?:^|;\s*)__Host-ph=([A-Za-z0-9_-]{20,})/.exec(req.headers.cookie || ""); return t && db.devices.find(d => d.hash === sha(t[1])) };
