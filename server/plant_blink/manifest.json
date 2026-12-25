@@ -1,0 +1,11 @@
+{
+  "domain": "plant_blink",
+  "name": "Plant sensor blink",
+  "version": "1.0.0",
+  "documentation": "https://github.com/herodirector/plant-hub",
+  "codeowners": [],
+  "dependencies": ["bluetooth"],
+  "requirements": [],
+  "iot_class": "local_polling",
+  "integration_type": "service"
+}

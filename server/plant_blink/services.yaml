@@ -1,0 +1,10 @@
+blink:
+  name: Blink
+  description: Flash the light of a Flower Care plant sensor three times.
+  fields:
+    address:
+      name: Bluetooth address
+      required: true
+      example: "5C:85:7E:13:CA:A7"
+      selector:
+        text:
