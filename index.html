@@ -116,6 +116,9 @@ h1,.nm,.n,.rh,.say,.btn,.sect>div:first-child{font-family:Fredoka,-apple-system,
 .s-l,.s-r,.s-sw{transform-origin:60px 36px}.s-body{transform-origin:60px 124px;animation:br 4s cubic-bezier(.45,.05,.55,.95) var(--t) infinite}
 .s-sw{animation:sw 5s cubic-bezier(.45,.05,.55,.95) var(--t) infinite}.s-sw.b{animation-duration:6s}
 .s-eyes{transform-origin:60px 88px;animation:bl 7s linear var(--t) infinite}
+.m-wet .s-l{transform:rotate(-24deg)}.m-wet .s-r{transform:rotate(28deg)}.m-wet .s-body{animation:sv 3.6s linear var(--t) infinite}
+.s-drip{animation:dp 2.6s cubic-bezier(.5,0,.8,.6) calc(var(--t) - var(--n)*.65s) infinite}.s-bub{animation:bb 3s cubic-bezier(.3,.5,.6,1) calc(var(--t) - var(--n)*1.4s) infinite}.s-rip{transform-origin:60px 124px;animation:rp 2.6s cubic-bezier(.2,.6,.4,1) var(--t) infinite}
+.spray{background:#7CC8F2;border-radius:60% 60% 50% 50%;animation:sy .75s cubic-bezier(.2,.7,.5,1) both}
 .m-dry .s-l{transform:rotate(-62deg)}.m-dry .s-r{transform:rotate(70deg)}
 .m-sleep .s-l{transform:rotate(-20deg)}.m-sleep .s-r{transform:rotate(24deg)}.m-sleep .s-body,.m-sleep .s-sw{animation-duration:7s}
 .m-dim .s-l{transform:rotate(-10deg)}.m-dim .s-r{transform:rotate(12deg)}.m-sun .s-l{transform:rotate(-14deg)}.m-sun .s-r{transform:rotate(16deg)}
@@ -157,7 +160,7 @@ h1,.nm,.n,.rh,.say,.btn,.sect>div:first-child{font-family:Fredoka,-apple-system,
 @keyframes pr{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translateY(104px)}}@keyframes pl{from{transform:rotate(-62deg)}to{transform:none}}@keyframes pq{from{transform:rotate(70deg)}to{transform:none}}
 @keyframes jy{0%,100%{transform:none}20%{transform:scale(1.08,.9)}50%{transform:translateY(-24px) scale(.95,1.06)}80%{transform:scale(1.06,.93)}}
 @keyframes mv{0%{transform:translateX(-90px)}12%{transform:translate(-68px,-24px) rotate(6deg)}25%{transform:translateX(-45px) scale(1.05,.94)}37%{transform:translate(-22px,-24px) rotate(6deg)}50%{transform:scale(1.05,.94)}62%{transform:translate(14px,-24px) rotate(6deg)}75%{transform:translateX(26px) scale(1.06,.92)}88%,100%{transform:translateX(26px)}}
-@keyframes pf{0%{opacity:0;transform:translateY(6px)}9%,82%{opacity:1;transform:none}100%{opacity:0}}@keyframes sh{0%,100%{opacity:0;transform:translateY(8px) scale(.7)}30%,75%{opacity:1;transform:none}}@keyframes ht{0%{opacity:0;transform:scale(.6)}25%{opacity:1;transform:translateY(-8px) scale(1.1)}100%{opacity:0;transform:translateY(-46px)}}
+@keyframes sv{0%,70%,100%{transform:none}73%,79%,85%{transform:translateX(-1.2px)}76%,82%,88%{transform:translateX(1.2px)}}@keyframes dp{0%{opacity:0;transform:none}25%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0;transform:translateY(52px)}}@keyframes bb{0%{opacity:0;transform:none}30%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}@keyframes rp{0%{opacity:.9;transform:scale(.55)}100%{opacity:0;transform:none}}@keyframes sy{0%{opacity:0;transform:none}20%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y))}}@keyframes pf{0%{opacity:0;transform:translateY(6px)}9%,82%{opacity:1;transform:none}100%{opacity:0}}@keyframes sh{0%,100%{opacity:0;transform:translateY(8px) scale(.7)}30%,75%{opacity:1;transform:none}}@keyframes ht{0%{opacity:0;transform:scale(.6)}25%{opacity:1;transform:translateY(-8px) scale(1.1)}100%{opacity:0;transform:translateY(-46px)}}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 .hc text{fill:#B4C0AE}.hc rect[data-a]{cursor:pointer}
 </style>
@@ -1147,18 +1150,22 @@ const SPROUT=(sz,mood)=>{
   const m=mood||"",ink="#33201A",eye=(x,y)=>`<ellipse cx="${x}" cy="${y}" rx="4.7" ry="5.1" fill="url(#spEye)"/><circle cx="${x-1.5}" cy="${y-2}" r="1.7" fill="#fff"/>`;
   const shut=`<path d="M40 89q5 4 10 0M70 89q5 4 10 0" class="ln"/>`;
   const eyes=m==="sleep"?shut:m==="sun"?`${eye(45,88)}${eye(75,88)}<g class="s-gl"><path d="M35 82h22q0 13-10 13t-11-9zM63 82h22l-1 4q-1 9-11 9t-10-13zM56 84h8" fill="${ink}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/><path d="M40 85l4 5M68 85l4 5" stroke="#fff" stroke-width="1.6" opacity=".7"/></g>`:
-    `<g class="s-eyes">${m==="think"?eye(47,85)+eye(77,85):m==="dim"?eye(45,86)+eye(75,86):eye(45,88)+eye(75,88)}</g>${m==="dry"?`<path d="M38 79l9-3M82 79l-9-3" class="ln"/>`:""}`;
-  const mouth={dry:`<path d="M53 98q7-6 14 0" class="ln"/>`,sleep:`<ellipse cx="60" cy="96" rx="3" ry="2.6" fill="${ink}" class="s-breath"/>`,think:`<path d="M56 97h8" class="ln"/>`,dim:`<path d="M55 97q5-3 10 0" class="ln"/>`,sun:`<path d="M54 99q6 4 12 0" class="ln"/>`,lost:`<path d="M53 97q3.5-3 7 0t7 0" class="ln"/>`,wake:`<ellipse cx="60" cy="97" rx="3.6" ry="4.4" fill="${ink}"/>`,talk:`<ellipse cx="60" cy="96" rx="6" ry="5" fill="${ink}" class="s-talk"/>`,listen:`<path d="M55 96q5 4 10 0" class="ln"/>`}[m]||`<path d="M52 94q8 8 16 0" class="ln"/>`;
-  const extra={dry:`<path d="M92 70q6 9 0 12q-6-3 0-12z" fill="#7CC8F2" class="s-drop"/>`,sun:`<path d="M95 68q5 8 0 10q-5-2 0-10z" fill="#7CC8F2" class="s-drop"/>`,
+    `<g class="s-eyes">${m==="think"?eye(47,85)+eye(77,85):m==="dim"?eye(45,86)+eye(75,86):eye(45,88)+eye(75,88)}</g>${m==="dry"||m==="wet"?`<path d="M38 79l9-3M82 79l-9-3" class="ln"/>`:""}`;
+  const mouth={wet:`<path d="M51 97q3-4 6 0t6 0t6 0" class="ln"/>`,dry:`<path d="M53 98q7-6 14 0" class="ln"/>`,sleep:`<ellipse cx="60" cy="96" rx="3" ry="2.6" fill="${ink}" class="s-breath"/>`,think:`<path d="M56 97h8" class="ln"/>`,dim:`<path d="M55 97q5-3 10 0" class="ln"/>`,sun:`<path d="M54 99q6 4 12 0" class="ln"/>`,lost:`<path d="M53 97q3.5-3 7 0t7 0" class="ln"/>`,wake:`<ellipse cx="60" cy="97" rx="3.6" ry="4.4" fill="${ink}"/>`,talk:`<ellipse cx="60" cy="96" rx="6" ry="5" fill="${ink}" class="s-talk"/>`,listen:`<path d="M55 96q5 4 10 0" class="ln"/>`}[m]||`<path d="M52 94q8 8 16 0" class="ln"/>`;
+  const bead=(x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})"><path d="M0-5q5 6 5 9a5 5 0 0 1-10 0q0-3 5-9z" fill="#7CC8F2" opacity=".92"/><ellipse cx="-1.6" cy="3" rx="1.1" ry="1.9" fill="#fff" opacity=".85"/></g>`;
+  const wet=m==="wet",pool=wet?`<ellipse cx="60" cy="124" rx="50" ry="6" fill="#4F9CCB" opacity=".75"/><ellipse cx="60" cy="124" rx="50" ry="6" fill="none" stroke="#A9DDF7" stroke-width="1.2" class="s-rip"/>`:"";
+  const water=wet?`<ellipse cx="60" cy="50.5" rx="32.5" ry="4.6" fill="#5DB2E2" opacity=".82"/><path d="M36 49.5q10-3 20-1.5M68 53q10 0 18-2.5" stroke="#D3F0FD" stroke-width="1.4" fill="none" stroke-linecap="round"/>`:"",beads=wet?bead(31,76,.75)+bead(87,104,.8)+bead(52,109,.6)+bead(83,70,.55):"";
+  const extra={wet:[[26,62],[95,64],[29,24],[92,22]].map(([x,y],i)=>`<g class="s-drip" style="--n:${i}">${bead(x,y,.8)}</g>`).join("")+[0,1].map(i=>`<circle cx="${44+i*28}" cy="46" r="${2.4+i}" fill="#D3F0FD55" stroke="#D3F0FD" stroke-width=".9" class="s-bub" style="--n:${i}"/>`).join(""),dry:`<path d="M92 70q6 9 0 12q-6-3 0-12z" fill="#7CC8F2" class="s-drop"/>`,sun:`<path d="M95 68q5 8 0 10q-5-2 0-10z" fill="#7CC8F2" class="s-drop"/>`,
     sleep:[0,1,2].map(i=>`<text x="${102+i*6}" y="${44-i*13}" font-size="${11+i*3}" class="s-z" style="--n:${i}">z</text>`).join(""),
     think:[0,1,2].map(i=>`<circle cx="${92+i*8}" cy="${60-i*9}" r="${2.2+i}" fill="#E9F3DC" class="s-dot" style="--n:${i}"/>`).join(""),
     lost:`<text x="94" y="58" font-size="22" class="s-q">?</text>`,listen:[0,1,2].map(i=>`<path d="M${100+i*6} ${74-i*4}q${6+i*2} ${10+i*4} 0 ${20+i*8}" class="ln s-ear" style="--n:${i}"/>`).join(""),love:`<path d="M96 58c-7-6-4-12 0-8c4-4 7 2 0 8z" fill="#FF8FA3" class="s-drop up"/>`}[m]||"";
-  return `<svg class="sp ${m?"m-"+m:""}" width="${sz}" height="${sz}" viewBox="0 0 120 130" aria-hidden="true"><g class="s-body"><use href="#spPot"/><g class="s-l"><g class="s-sw"><use href="#sp${m==="dry"?"D":""}L"/></g></g><g class="s-r"><g class="s-sw b"><use href="#sp${m==="dry"?"D":""}R"/></g></g><g transform="translate(0 -2.5)">${eyes}${mouth}</g></g>${extra}</svg>`;
+  return `<svg class="sp ${m?"m-"+m:""}" width="${sz}" height="${sz}" viewBox="0 0 120 130" aria-hidden="true">${pool}<g class="s-body"><use href="#spPot"/>${water}${beads}<g class="s-l"><g class="s-sw"><use href="#sp${m==="dry"?"D":""}L"/></g></g><g class="s-r"><g class="s-sw b"><use href="#sp${m==="dry"?"D":""}R"/></g></g><g transform="translate(0 -2.5)">${eyes}${mouth}</g></g>${extra}</svg>`;
 };
 function moodOf(p,s){
   const has=x=>s.issues.includes(x);
   if(s.lvl==="none"||has("Check the sensor"))return "lost";
   if(has("Needs water"))return "dry";
+  if(has("Too wet"))return "wet";
   if(has("Too much sun")||has("Too hot"))return "sun";
   if(isNight())return "sleep";
   return has("Not enough sun")?"dim":s.lvl==="ok"?"":"dim";
@@ -1168,6 +1175,7 @@ function sayOf(p,s){
   const n=esc(p.name),has=x=>s.issues.includes(x);
   if(has("Check the sensor"))return `The sensor of <b>${n}</b> looks loose.`;
   if(has("Needs water"))return `<b>${n}</b> is thirsty.`;
+  if(has("Too wet"))return `<b>${n}</b> is soaked. Let it dry.`;
   if(has("Too much sun")||has("Too hot"))return `<b>${n}</b> gets too much heat or sun.`;
   if(has("Not enough sun"))return `<b>${n}</b> wants a sunnier spot.`;
   return `<b>${n}</b>: ${esc(s.issues.join(", ").toLowerCase())}.`;
@@ -1194,7 +1202,7 @@ function cheer(kind,text){
   document.body.appendChild(d);setTimeout(()=>d.remove(),2700);
 }
 // tap any Sprout: it reacts in its own mood
-const LINES={"":["Hihi, that tickles.","Thank you for looking after us.","I love a good window.","Leaves up, ready to grow."],dry:["Water, please.","So thirsty.","Just a little sip?"],sleep:["Huh? Oh, it is you.","Five more minutes.","Is it morning?"],sun:["Phew, it is hot.","Some shade, please.","My leaves are sizzling."],
+const LINES={"":["Hihi, that tickles.","Thank you for looking after us.","I love a good window.","Leaves up, ready to grow."],dry:["Water, please.","So thirsty.","Just a little sip?"],wet:["Glub glub.","I am soaked!","No more water, please."],sleep:["Huh? Oh, it is you.","Five more minutes.","Is it morning?"],sun:["Phew, it is hot.","Some shade, please.","My leaves are sizzling."],
   dim:["A bit more light?","I am reaching for the sun.","It is dark over here."],lost:["Hello? I lost my sensor.","Which pot am I in?","I cannot feel the soil."],think:["Hmm, one moment."],listen:["I am all leaves."],talk:["I am still talking."]};
 let pokeN=0,pokeEnd=0,pokeT=null;
 function poke(v){
@@ -1210,6 +1218,10 @@ function poke(v){
     go(v,["none","rotate(-4deg)","rotate(4deg)","rotate(-3deg)","rotate(2deg)","none"]);
     go(".s-l",["rotate(-62deg)","rotate(-34deg)","rotate(-72deg)","rotate(-58deg)","rotate(-62deg)"]);go(".s-r",["rotate(70deg)","rotate(40deg)","rotate(80deg)","rotate(66deg)","rotate(70deg)"]);
     [.24,.72,.3].forEach((x,i)=>add("fxp tear","",x,.68,`width:${R.width*.07}px;height:${R.width*.11}px;animation-delay:${.15+i*.3}s`));
+  }else if(m==="wet"){ // shakes itself dry like a wet dog
+    const f=k=>[..."0123456789abc"].map((_,i)=>`rotate(${i%2?k:-k}deg)`),o={duration:950,easing:"linear"};
+    go(v,["none",...f(7),"none"],o);go(".s-l",f(26),o);go(".s-r",f(-26),o);
+    [...Array(12)].forEach((_,i)=>{const a=Math.PI*(1+(i+.5)/12),d=R.width*(.55+i%3*.16);add("fxp spray","",.5,.32,`width:${R.width*.07}px;height:${R.width*.1}px;--x:${Math.cos(a)*d}px;--y:${Math.sin(a)*d*.8}px;animation-delay:${i*5%12*.05}s`)});
   }else if(m==="sleep"){
     const old=v.innerHTML;v.innerHTML=SPROUT(10,"wake").replace(/^<svg[^>]*>|<\/svg>$/g,"");
     go(v,["none","scale(1.07,.9)","translateY(-14%) scale(.96,1.05)","scale(1.05,.95)","none","none","none"]);
