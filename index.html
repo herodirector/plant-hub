@@ -69,6 +69,9 @@ label.f{display:block;font-size:13px;color:var(--dim);margin:14px 4px 6px}
 .bub .ph1{font-size:12px;opacity:.8;margin-bottom:4px}
 .composer{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);max-width:640px;margin:auto}
 textarea{font:inherit;color:var(--txt);background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;width:100%;outline:none;resize:none}
+.buy{display:flex;justify-content:space-between;gap:14px;align-items:center;min-height:44px;padding:8px 0;border-top:1px solid #ffffff14;color:var(--blue);text-decoration:none;font-size:14px;line-height:1.35}.buy b{color:var(--txt);white-space:nowrap;text-align:right}.buy small{display:block;font-weight:400;font-size:12px;color:var(--dim)}.supn{background:var(--card2);border-radius:20px;padding:14px 16px;margin:4px 0 12px;font-size:15px;line-height:1.45}.supd .chip{display:inline-block;border-radius:12px}
+.supd{font-size:14px;line-height:1.5;margin-bottom:10px}.supno{margin-top:10px;padding:10px 12px;border-radius:14px;background:#3A1A17;color:#FFD0CA}
+.supc{margin:0 0 14px}.supi{font-size:28px;width:48px;height:48px;border-radius:15px;background:var(--card2);display:grid;place-items:center;flex-shrink:0}.qc.suptabs{margin:12px 0}.qc.suptabs button{font-size:15px;padding:11px 15px}
 .lnk{color:var(--blue);background:none;font-size:inherit}
 .btn{display:block;width:100%;text-align:center;padding:14px;border-radius:16px;background:var(--blue);font-weight:600;margin-top:10px}
 .btn.alt{background:var(--card2)}.btn.red{background:#3A1A17;color:#FF8A80}
@@ -408,7 +411,7 @@ function ensureHist(){
   if(isDemo()||S.ha!=="online")return;
   const due=k=>Date.now()-(H.at[k]||0)>15*6e4;
   fetchWeather();
-  if(S.view==="home"||S.view==="chat"||S.view==="settings")for(const [m,n] of [["illuminance",8],["moisture",21]]){
+  if(S.view==="home"||S.view==="chat"||S.view==="settings"||S.view==="supplies")for(const [m,n] of [["illuminance",8],["moisture",21],["conductivity",14]]){
     const ids=S.plants.flatMap(p=>statIds(p,m)).filter(id=>due(id));
     if(ids.length&&fetchStats(ids,n,"hour",(id,r)=>{const o=H.rows[id];H.rows[id]=o&&r.length?o.filter(x=>x.t<r[0].t).concat(r):o||r}))ids.forEach(id=>H.at[id]=Date.now());
   }
@@ -603,6 +606,78 @@ function feedBox(p,box){
     f.k==="ok"?box("ok","Enough food in the soil",got+"No fertilizer needed now."+fed):
     box("",f.dry?"Water it first, then I can tell":"Not enough readings yet",(f.dry?"The soil is too dry to measure food, so a low number means nothing yet. ":"I need a reading in moist soil. ")+`If you have not fed it in the last ${F.w>4?F.w/4+" months":F.w+" weeks"}, you can feed it after watering.`+fed);
   return b+`<div style="background:var(--card2);border-radius:16px;padding:12px 14px;margin-top:10px;font-size:14px;line-height:1.45"><b>What to use</b><br>${F.t}.<div class="note" style="margin:6px 0 0">${F.how}</div>${buy?`<div style="margin-top:10px"><b>Where to buy</b>, ${C.at}</div>${buy.map(([n,pr,u])=>`<a href="${u}" target="_blank" rel="noopener" style="display:flex;justify-content:space-between;gap:12px;color:var(--blue);text-decoration:none;padding:7px 0"><span>${n}</span><span style="color:var(--dim);white-space:nowrap">${pr}</span></a>`).join("")}<div class="note" style="margin:2px 0 0">Prices seen ${C.seen}. Another brand with the same numbers is fine too.</div>`:""}</div>`;
+}
+/* ---------- supplies ---------- */
+// What to buy per plant type. Products and prices were opened one by one on the shop pages, December 2026.
+const HP="https://www.homepro.co.th/p/",LZ=q=>"https://www.lazada.co.th/catalog/?q="+encodeURIComponent(q);
+const STUFF={TH:{seen:"December 2026",
+  cactus:["Spring cactus soil (ดินปลูกกระบองเพชร), 3 kg","119 baht",HP+"1242450"],
+  leaf:["Spring leaf soil (ดินผสมใบก้ามปู), 10 kg","55 baht",HP+"1178825"],
+  worm:["Spring worm casting soil (ดินผสมมูลไส้เดือน), 5 kg","29 baht",HP+"1237310"],
+  peat:["Van Egmond peat for leafy plants and orchids, 5 L","149 baht",HP+"1172326"],
+  perlite:["Kuendee perlite (เพอร์ไลท์ คืนดี), 4 L","129 baht",HP+"1175331"],
+  rock:["Kuendee volcanic rock 3 to 5 mm (หินภูเขาไฟ), 4 L","129 baht",HP+"1175276"],
+  chipS:["Spring coconut chips, small (กาบมะพร้าวสับ), 1 kg","35 baht",HP+"1271217"],
+  chipL:["Spring coconut chips, large (กาบมะพร้าวสับ), 1 kg","32 baht",HP+"1271227"],
+  coir:["Spring fine coconut fibre (ขุยมะพร้าว), 1 kg","35 baht",HP+"1179163"],
+  sensor:["Xiaomi Flower Care","729 baht","https://www.sunshine365shop.com/product/1532/x"],
+  cell:["GP 2032 coin cells, box of 10","400 baht",HP+"888232400028"],
+  spray:["Mr. Ganick plant oil spray (น้ำยาป้องกันเพลี้ย), 500 ml","249 baht",HP+"1259906"],
+  neem:["Neem oil for plants","See offers",LZ("neem oil ต้นไม้")],
+  trap:["Yellow sticky traps","See offers",LZ("กาวดักแมลง สีเหลือง")]}};
+const MIXES=[
+  {k:["cactus","succulent"],t:"Dries very fast",mix:"3 parts cactus soil, 1 part volcanic rock.",why:"Roots rot in soil that stays wet. Never use plain garden soil.",buy:["cactus","rock"]},
+  {k:["zz","dracaena","ficus","generic"],t:"Rich, but drains well",mix:"3 parts leaf soil, 1 part perlite.",why:"The perlite keeps air in the pot, so it dries evenly.",buy:["leaf","perlite"]},
+  {k:["aroid","palm"],t:"Light and chunky",mix:"2 parts leaf soil, 1 part small coconut chips, 1 part perlite.",why:"Thick roots need air. Soak new coconut chips in water for a day and rinse them first.",buy:["leaf","chipS","perlite"]},
+  {k:["flowering"],t:"Drains fast, with some food",mix:"3 parts leaf soil, 1 part volcanic rock.",why:"Bougainvillea and friends flower better when the soil dries between waterings.",buy:["leaf","rock"]},
+  {k:["fern","calathea"],t:"Stays moist, never soggy",mix:"3 parts peat for leafy plants, 1 part perlite.",why:"These plants suffer when they dry out. Peat holds the water, perlite lets the rest out.",buy:["peat","perlite"]},
+  {k:["bamboo"],t:"Rich and moist",mix:"3 parts worm casting soil, 1 part fine coconut fibre.",why:"It is thirsty and hungry. Bamboo standing in water needs no soil.",buy:["worm","coir"]},
+  {k:["herb"],t:"Light and fertile",mix:"3 parts worm casting soil, 1 part perlite.",why:"Herbs grow fast and need food and drainage.",buy:["worm","perlite"]},
+  {k:["orchid"],t:"No soil at all",mix:"Large coconut chips only.",why:"Orchid roots must breathe, normal soil kills them. Soak the chips for a day and rinse them first.",buy:["chipL"]}];
+const PESTS=[
+  {t:"White cotton tufts, brown bumps or sticky leaves",n:"Mealybugs or scale",d:"Wipe them off with a wet cloth, then spray once a week until they are gone.",buy:["spray"],best:"Best pick: the plant oil spray. It covers the insects, and it is ready to use."},
+  {t:"Tiny pale dots and fine webs on the leaves",n:"Spider mites",d:"Rinse the leaves well, also below, then use neem oil once a week. They love hot, dry air.",buy:["neem"],best:"Best pick: neem oil. Sticky traps do not help, mites cannot fly."},
+  {t:"Tiny black flies around the pot",n:"Fungus gnats",d:"The soil is too wet. Let the top dry out first, that stops the young ones.",buy:["trap"],best:"Best pick: yellow sticky traps, one per pot. Spraying the leaves does nothing, they live in the soil."},
+  {t:"Small white flies, or silver streaks on the leaves",n:"Whiteflies or thrips",d:"Hang traps to catch the flying ones and spray under the leaves once a week.",buy:["trap","spray"],best:"Best pick: both together."}];
+const mixOf=t=>MIXES.find(x=>x.k.includes(t))||MIXES[1];
+function buyRows(l){return l.filter(Boolean).map(([n,pr,u])=>`<a class="buy" href="${esc(u)}" target="_blank" rel="noopener"><span>${esc(n)}</span><b>${esc(pr)}<small>${/homepro/.test(u)?"HomePro":/lazada/.test(u)?"Lazada":"Xiaomi Lovers"}</small></b></a>`).join("")}
+function stuff(keys){const C=STUFF[country()];return C?buyRows(keys.map(k=>C[k])):""}
+// What is worth buying today, from the readings. Empty means nothing.
+function needs(){
+  const l=plants(),o=[],names=x=>x.map(p=>esc(p.name)).join(", ");
+  const bat=l.filter(p=>{const r=readingsOf(p);return r&&r.battery!=null&&r.battery<15}),hungry=l.filter(p=>feedVerdict(p).k==="low"),bare=l.filter(p=>!p.demo&&!p.sensor);
+  if(hungry.length)o.push({tab:"food",n:"Fertilizer",d:names(hungry)});
+  if(bat.length)o.push({tab:"sensor",n:"CR2032 battery",d:names(bat)});
+  if(bare.length)o.push({tab:"sensor",n:bare.length>1?bare.length+" plant sensors":"Plant sensor",d:names(bare)});
+  return o;
+}
+function supCard(){
+  if(!plants().length)return "";const n=needs();
+  return `<button class="card supc" data-a="supplies"><span class="supi">🪴</span><span class="b"><span class="nm" style="display:block">Supplies</span><span class="note" style="display:block;margin:2px 0 0">${n.length?"You need: "+n.map(x=>x.n.toLowerCase().replace("cr2032","CR2032")).join(", "):"Soil, fertilizer, sensors and pest care"}</span></span></button>`;
+}
+function vSupplies(){
+  const all=plants(),one=S.supP&&all.find(p=>p.id===S.supP),l=one?[one]:all,C=STUFF[country()],tab=S.sup||"soil",n=needs(),pn=x=>x.map(p=>esc(p.name)).join(", ");
+  const box=(t,sub,body,buy)=>`<div class="sect"><div style="font-weight:700;font-size:18px">${t}</div>${sub?`<div class="note" style="margin:2px 0 8px">${sub}</div>`:""}<div class="supd">${body}</div>${buy||""}</div>`;
+  let b="";
+  if(tab==="soil"){
+    const of=m=>l.filter(p=>mixOf(careFor(p).type)===m),mine=MIXES.filter(m=>of(m).length),rest=MIXES.filter(m=>!of(m).length),lab=m=>m.k.map(k=>esc(TYPES[k].label)).join(", ");
+    const card=(m,who)=>box(m.t,who,`<b>${m.mix}</b> ${m.why}`,stuff(m.buy));
+    b=`<div class="note">Only needed when you repot, about every 1 to 2 years, or when a pot stays wet for more than a week.</div>`+mine.map(m=>card(m,"For "+pn(of(m)))).join("")+(one?"":`<button class="btn alt" data-a="supall">${S.supAll?"Hide other plant types":"Show other plant types"}</button>`+(S.supAll?`<div style="height:12px"></div>`+rest.map(m=>card(m,lab(m))).join(""):""));
+  }else if(tab==="food"){
+    const keys=[...new Set(l.map(feedKey))],F=SHOP[country()];
+    b=keys.map(k=>{const w=l.filter(p=>feedKey(p)===k),low=w.filter(p=>feedVerdict(p).k==="low"),high=w.filter(p=>feedVerdict(p).k==="high");
+      return box(FEED[k].t,"For "+pn(w),(low.length?`<span class="chip warn">Feed now: ${pn(low)}</span> `:"")+(high.length?`<span class="chip bad">Do not feed now: ${pn(high)}</span> `:"")+`<div style="margin-top:${low.length||high.length?8:0}px">${FEED[k].how}</div>`,F&&F[k]?buyRows(F[k]):"")}).join("");
+  }else if(tab==="sensor"){
+    b=box("Plant sensor","One per pot. Reads water, light, temperature and food.",`<b>Buy the Xiaomi Flower Care, model HHCCJCY01.</b> Ask the shop to confirm that model number. The green Chinese and the white global version are the same model.<div class="supno"><b>Do not buy the pink one, HHCCJCY10.</b> It looks alike, but this app cannot read it.</div>`,stuff(["sensor"]))
+     +box("Battery","CR2032 coin cell, one per sensor","Lasts about a year. After a change, scan the sensor once with this app so it knows its plant again.",stuff(["cell"]));
+  }else{
+    b=`<div class="banner ok" style="margin:0 0 12px"><div><div class="n" style="font-size:17px">No pests? Buy nothing</div><div class="d">Look under the leaves once a week, that is where they start.</div></div></div>`+PESTS.map(x=>box(x.t,x.n,`${x.d} <b>${x.best}</b>`,stuff(x.buy))).join("")
+     +box("Before you spray","",`Move the plant away from the others. Test one leaf and wait a day. Spray in the evening, never in full sun. Keep children and pets away until it is dry, and follow the label.`);
+  }
+  return `<button class="back" data-a="${one?"open":"home"}" ${one?`data-id="${esc(one.id)}"`:""}>${ico.back} ${one?esc(one.name):"Plants"}</button><div class="top"><h1>Supplies</h1></div>
+   ${one?`<div class="sub">For ${esc(one.name)}</div>`:n.length?`<div class="supn"><b>Worth buying now</b>${n.map(x=>`<br><button class="lnk" data-a="suptab" data-v="${x.tab}" style="text-align:left;padding:5px 0"><b>${x.n}</b></button> for ${x.d}`).join("")}</div>`:`<div class="supn" style="display:flex;align-items:center;gap:12px">${SPROUT(72,"")}<div><b>Nothing to buy now</b><br>Your plants have what they need.</div></div>`}
+   <div class="qc suptabs">${[["soil","Soil"],["food","Fertilizer"],["sensor","Sensors"],["pest","Pests"]].map(([k,t])=>`<button class="${k===tab?"on":""}" data-a="suptab" data-v="${k}">${t}</button>`).join("")}</div>
+   ${b}<div class="note">${C?`Prices seen ${C.seen} and may change. These are links to the shops, nothing is bought here.`:"No shop list for your country yet. Look for the same names in a garden shop."}</div>`;
 }
 function verdictBox(p,m){
   const L=limits(p),box=(c,t,d)=>`<div class="banner ${c}" style="margin:12px 0 0;border-radius:16px"><div><div class="n" style="font-size:17px">${t}</div><div class="d">${d}</div></div></div>`;
@@ -1025,7 +1100,7 @@ function vHome(){
   }
   const empty=!list.length?`<div class="empty">${SPROUT(120)}<br><b style="color:#fff;font-size:18px">No plants yet</b><br>${S.ha==="online"?(freeSensors().length?"Tap + to add a plant to one of your "+freeSensors().length+" sensors.":"Tap + to add your first plant."):"Tap the gear and sign in with Home Assistant, or switch on Demo mode to look around."}<br><br>${!isDemo()&&!hasAuth()?`<button class="btn" data-a="login" style="max-width:320px;margin:0 auto">Sign in with Home Assistant</button>`:""}</div>`:"";
   return `<div class="top"><h1>Plants</h1><button class="icbtn" data-a="settings" aria-label="Settings">${ico.gear}</button></div>
-   <div class="sub">${statusPill()}</div>${homeTip()}${waitBox()}${chipsRow}${banner}${weatherStrip()}${body}${empty}
+   <div class="sub">${statusPill()}</div>${homeTip()}${waitBox()}${chipsRow}${banner}${weatherStrip()}${supCard()}${body}${empty}
    ${isDemo()||!canEdit()?"":`<button class="fab" data-a="add" aria-label="Add plant">${ico.plus}</button>`}`;
 }
 function statusPill(){
@@ -1042,7 +1117,7 @@ const typeSelect=(cur,attr)=>`<select ${attr}>${Object.keys(TYPES).map(k=>`<opti
 function careCard(p){
   const c=careFor(p);
   return `<div class="sect care"><div style="font-weight:700;font-size:18px">Care guide</div><div class="note" style="margin:2px 0 0">${esc(c.label)}${c.known?"":" (not sure of the exact type, using general advice)"}</div>
-   <dl style="margin:0"><dt>Water</dt><dd>${esc(c.water)}</dd><dt>Light</dt><dd>${esc(c.light)}</dd><dt>Soil</dt><dd>${esc(c.soil)}</dd><dt>Feeding</dt><dd>${esc(c.feed)}</dd><dt>Humidity</dt><dd>${esc(c.humidity)}</dd><dt>Watch for</dt><dd>${esc(c.watch)}</dd>${c.note?`<dt>This plant</dt><dd>${esc(c.note)}</dd>`:""}</dl></div>`;
+   <dl style="margin:0"><dt>Water</dt><dd>${esc(c.water)}</dd><dt>Light</dt><dd>${esc(c.light)}</dd><dt>Soil</dt><dd>${esc(c.soil)}</dd><dt>Feeding</dt><dd>${esc(c.feed)}</dd><dt>Humidity</dt><dd>${esc(c.humidity)}</dd><dt>Watch for</dt><dd>${esc(c.watch)}</dd>${c.note?`<dt>This plant</dt><dd>${esc(c.note)}</dd>`:""}</dl><button class="btn alt" data-a="supplies" data-id="${esc(p.id)}">What to buy for this plant</button></div>`;
 }
 function todoFor(p,s){
   const c=careFor(p),out=[];
@@ -1738,7 +1813,7 @@ function render(){
   const keep=document.activeElement&&document.activeElement.dataset&&(document.activeElement.dataset.f||document.activeElement.dataset.s||document.activeElement.dataset.g||document.activeElement.dataset.c==="joinname");
   if(keep&&document.activeElement.tagName==="INPUT"&&document.activeElement.type!=="range") return;
   if(GUEST&&me.status!=="ok"){if(keep)return;app.innerHTML=vJoin();return}
-  const v={home:vHome,detail:vDetail,add:vAdd,settings:vSettings,chat:vChat}[S.view]();
+  const v={home:vHome,detail:vDetail,add:vAdd,settings:vSettings,chat:vChat,supplies:vSupplies}[S.view]();
   app.style.setProperty("--t",-(Date.now()/1000%86400).toFixed(2)+"s");
   const now=Date.now(),since=(k,v)=>{const o=ANIM[k];if(!o||o.v!==v)ANIM[k]={v,at:now};return now-ANIM[k].at},e=since("e",S.view+(S.view==="detail"||S.view==="chat"?S.sel:"")),c=since("c",[S.view,S.sel,S.hm,S.hr].join()),g=since("m",S.msg);
   for(const [k,x] of [["--e",e],["--c",c],["--m",g]])app.style.setProperty(k,-x+"ms");
@@ -1755,6 +1830,9 @@ document.addEventListener("click",e=>{
   if(V.on&&(a==="open"||a==="home"))voiceStop();
   if(a==="open"){S.sel=id;S.view="detail";S.identify=null;S.btc=null;S.btmsg="";S.limOpen=false;S.hsel=null;scrollTo(0,0)}
   else if(a==="home"){S.view="home";S.identify=null}
+  else if(a==="supplies"){S.view="supplies";S.supP=id||"";S.sup="soil";scrollTo(0,0)}
+  else if(a==="suptab")S.sup=t.dataset.v;
+  else if(a==="supall")S.supAll=!S.supAll;
   else if(a==="settings"){S.view="settings";S.mn=null;if(!GUEST&&!isDemo()&&S.ha==="online")mornLoad();S.shareAt=0;pollShare()}
   else if(a==="join"){guestJoin();return}
   else if(a==="keep"){guestKey();return}
