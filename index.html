@@ -66,6 +66,10 @@ label.f{display:block;font-size:13px;color:var(--dim);margin:14px 4px 6px}
 .bub{max-width:85%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:1.4;white-space:pre-wrap}
 .bub.u{align-self:flex-end;background:var(--blue)}.bub.a{align-self:flex-start;background:var(--card2)}
 .arow{display:flex;gap:8px;align-items:flex-end;align-self:flex-start;max-width:92%}.arow .bub{max-width:none}
+.cph{display:block;background:none;padding:0;margin:0 0 6px}.cph img{display:block;width:auto;height:auto;max-width:min(230px,58vw);max-height:300px;border-radius:12px}
+.pstrip{display:flex;gap:10px;overflow-x:auto;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none}.pstrip button{background:none;padding:0;flex:none;color:var(--dim);font-size:12px}.pstrip img{display:block;width:96px;height:96px;object-fit:cover;border-radius:16px;margin-bottom:4px}
+.pstrip button.on img{outline:3px solid var(--blue);outline-offset:-3px}.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cmp button{display:flex;flex-direction:column;align-items:center;background:var(--card);border-radius:20px;padding:10px;color:var(--txt);font-size:14px;text-align:center;min-width:0}.cmp button.on{box-shadow:inset 0 0 0 2px var(--blue)}.cmp img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:13px;margin:8px 0}.cmp span,.cmp em{display:block;font-style:normal}.cmp em{font-size:12px;color:var(--dim);margin-top:2px}
+.look{position:fixed;inset:0;z-index:60;background:#121912;overflow:auto;padding:12px 16px 32px}.look>*{max-width:720px}.look>img{display:block;width:auto;height:auto;max-width:100%;max-height:62vh;margin:4px auto 0;border-radius:18px}
 .bub .ph1{font-size:12px;opacity:.8;margin-bottom:4px}
 .composer{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);max-width:640px;margin:auto}
 textarea{font:inherit;color:var(--txt);background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;width:100%;outline:none;resize:none}
@@ -1020,7 +1024,7 @@ function pickPhoto(cb,cam){
     const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{
       const max=720,sc=Math.min(1,max/Math.max(im.width,im.height));
       const c=document.createElement("canvas");c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);
-      c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.82),file)};im.src=rd.result};rd.readAsDataURL(file)};
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.82),file,c.width,c.height)};im.src=rd.result};rd.readAsDataURL(file)};
   f.click();
 }
 const dataToBlob=d=>{const [h,b]=d.split(",");const bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:"image/jpeg"})};
@@ -1152,7 +1156,7 @@ function vDetail(){
    </div>
    ${histCard(p,r)}`}
    <button class="btn" data-a="chat" data-id="${esc(p.id)}">Ask Sprout about this plant</button>
-   ${careCard(p)}
+   ${photoStrip(p)}${careCard(p)}
    ${canEdit()||isDemo()?`<div class="row"><button class="btn alt" data-a="photo" data-id="${esc(p.id)}">Change photo</button><button class="btn alt" data-a="ident" data-id="${esc(p.id)}">What plant is this?</button></div>
    <div class="row"><button class="btn alt" data-a="photocam" data-id="${esc(p.id)}">Take new photo</button><button class="btn alt" data-a="identcam" data-id="${esc(p.id)}">Scan with camera</button></div>`:""}
    ${identBox("detail")}
@@ -1320,6 +1324,44 @@ function poke(v){
   }
 }
 
+// Photos sent to Sprout stay on this device (IndexedDB), newest 200 per plant. P.l holds the loaded ones, oldest first.
+const P={l:[],u:{},db:null,ok:false};
+function photoDb(){return P.db=P.db||new Promise((ok,no)=>{const r=indexedDB.open("plant-hub",1);r.onupgradeneeded=()=>r.result.createObjectStore("photos",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+const photoTx=f=>photoDb().then(d=>new Promise((ok,no)=>{const t=d.transaction("photos","readwrite"),r=f(t.objectStore("photos"));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>no(t.error)}));
+const photoLoad=()=>photoTx(o=>o.getAll()).then(l=>{const h=new Set(P.l.map(x=>x.id));P.l=l.filter(x=>!h.has(x.id)).concat(P.l).sort((a,b)=>a.t-b.t);P.ok=true;if(P.l.length)render()}).catch(()=>{});
+const photosOf=k=>P.l.filter(x=>x.key===k);
+const photoUrl=x=>P.u[x.id]=P.u[x.id]||URL.createObjectURL(x.b);
+const photoWhen=t=>new Date(t).toLocaleString("en-GB",{day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"});
+function photoKeep(x){
+  const i=P.l.findIndex(y=>y.id===x.id);if(i<0)P.l.push(x);else P.l[i]=x;P.l.sort((a,b)=>a.t-b.t);
+  photoTx(o=>o.put(x)).catch(()=>flash("This photo could not be kept, the storage of this device may be full."));
+  photosOf(x.key).slice(0,-200).forEach(y=>photoDrop(y.id));
+}
+function photoDrop(id){P.l=P.l.filter(x=>x.id!==id);if(P.u[id]){URL.revokeObjectURL(P.u[id]);delete P.u[id]}photoTx(o=>o.delete(id)).catch(()=>{})}
+const photoDay=t=>new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+const thumbs=(l,act,on)=>`<div class="pstrip">${l.map(x=>`<button data-a="${act}" data-id="${x.id}" ${on&&on.includes(x.id)?'class="on"':""} aria-label="Photo from ${photoWhen(x.t)}"><img src="${photoUrl(x)}" alt=""><span>${photoDay(x.t)}</span></button>`).join("")}</div>`;
+const feels=p=>{const s=statusOf(p);return s.lvl==="none"||!s.r?"":s.lvl==="ok"?"Happy":s.issues.join(", ")};
+// An older gallery photo keeps its own date, and no plant state, because that is only known for today.
+function photoAdd(p,img,w,h,q,at){const old=at&&Date.now()-at>12*HR;const x={id:"f"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),key:p?p.id:"all",t:old?at:Date.now(),b:dataToBlob(img),w,h,q:q||"",a:"",s:p&&!old?feels(p):""};photoKeep(x);return x}
+function photoStrip(p){
+  const l=photosOf(p.id).slice().reverse();
+  return `<div class="sect" style="margin-top:12px"><div style="font-weight:700;font-size:18px">Photo history</div><div class="note" style="margin:2px 0 10px">${l.length>1?"Newest first. Tap a photo to open it, or compare two.":l.length?"Add one now and then, from the same spot, to see how it grows.":"Take a photo now and then, from the same spot, to see how it grows. Photos you send to Sprout land here too."}</div>${l.length?thumbs(l,"look"):""}
+   <div class="row"><button class="btn alt" data-a="histcam" data-id="${esc(p.id)}">Take a photo</button><button class="btn alt" data-a="histpic" data-id="${esc(p.id)}">From gallery</button></div>${l.length>1?`<button class="btn" data-a="cmp" data-id="${esc(p.id)}">Before and after</button>`:""}</div>`;
+}
+function compareView(){
+  const c=S.cmp;if(!c||S.look)return "";const l=photosOf(c.key),a=l.find(x=>x.id===c.a),b=l.find(x=>x.id===c.b);if(!a||!b)return "";
+  const n=Math.round((dayStart(b.t)-dayStart(a.t))/DAY),side=(x,k,t)=>`<button class="${c.side===k?"on":""}" data-a="cmpside" data-v="${k}"><b>${t}</b><img src="${photoUrl(x)}" alt="${t}, ${photoWhen(x.t)}"><span>${photoDay(x.t)}</span>${x.s?`<em>${esc(x.s)}</em>`:""}</button>`;
+  return `<div class="look" role="dialog" aria-label="Before and after"><button class="back" data-a="uncmp">${ico.back} Back</button><h1 style="font-size:28px;margin:0 4px 2px">Before and after</h1><div class="note" style="margin:0 4px 12px;font-size:14px">${n>0?n+(n===1?" day":" days")+" apart":"Taken on the same day"}</div><div class="cmp">${side(a,"a","Before")}${side(b,"b","After")}</div><div class="note" style="margin:14px 4px 10px">Tap Before or After, then pick a photo for it.</div><div style="padding:0 16px">${thumbs(l,"cmppick",[c[c.side]])}</div></div>`;
+}
+function photoView(){
+  const x=S.look&&P.l.find(y=>y.id===S.look);if(!x)return "";
+  const l=photosOf(x.key),i=l.indexOf(x),nav=(y,t)=>`<button class="btn alt" data-a="look" data-id="${y?y.id:""}" ${y?"":"disabled style=\"opacity:.35\""}>${t}</button>`;
+  return `<div class="look" role="dialog" aria-label="Photo"><button class="back" data-a="unlook">${ico.back} Back</button><img src="${photoUrl(x)}" alt="Photo sent to Sprout" width="${x.w||""}" height="${x.h||""}"><div class="note" style="font-size:14px">${photoWhen(x.t)}${x.s?" · "+esc(x.s):""}</div>${x.q?`<div class="bub u" style="margin-left:auto;width:fit-content">${esc(x.q)}</div>`:""}${x.a?`<div class="arow" style="margin-top:10px">${SPROUT(30)}<div class="bub a">${esc(x.a)}</div></div>`:""}<div class="row">${nav(l[i-1],"Older")}${nav(l[i+1],"Newer")}</div><button class="btn red" data-a="delphoto" data-id="${x.id}">Delete this photo</button></div>`;
+}
+function chatPhoto(m){
+  if(!m.img)return "";const x=m.p&&P.l.find(y=>y.id===m.p);
+  return x?`<button class="cph" data-a="look" data-id="${x.id}" aria-label="Open photo"><img src="${photoUrl(x)}" alt="Photo you sent" width="${x.w||""}" height="${x.h||""}"></button>`:`<div class="ph1">${m.p&&P.ok?"Photo deleted":"Photo sent"}</div>`;
+}
 const CH={get:k=>LS.get("ph.chat",{})[k]||[],set:(k,v)=>{const a=LS.get("ph.chat",{});a[k]=v.slice(-40);LS.set("ph.chat",a)}};
 function plantFacts(p){
   const s=statusOf(p),r=s.r||{},L=limits(p),c=careFor(p),lv=lightVerdict(p);
@@ -1411,7 +1453,8 @@ async function chatSend(spoken){
   const p=plants().find(x=>x.id===S.sel),key=p?p.id:"all";
   const text=(S.draft||"").trim(),img=S.chatImg||"";
   if(!text&&!img||S.chatBusy){if(spoken)voiceStop("Sprout is still thinking about your last question.");return}
-  const msgs=CH.get(key);msgs.push({r:"u",t:text||"(photo)",img:img?1:0});
+  const msgs=CH.get(key),pic=img?photoAdd(p,img,...(S.chatWH||[]).concat([0,0]).slice(0,2),text):null;
+  msgs.push(Object.assign({r:"u",t:text||"(photo)",img:img?1:0},pic?{p:pic.id}:{}));
   S.draft="";S.chatImg="";S.chatBusy=true;CH.set(key,msgs);render();scrollTo(0,document.body.scrollHeight);
   let reply="";
   try{
@@ -1427,7 +1470,7 @@ async function chatSend(spoken){
       if(!reply)throw new Error("empty answer");
     }
   }catch(e){reply="I could not reach the plant doctor ("+(e.message||e)+"). "+offlineReply(p,text)}
-  reply=reply.replace(/\*\*|__/g,"");const m2=CH.get(key);m2.push({r:"a",t:reply});CH.set(key,m2);S.chatBusy=false;render();scrollTo(0,document.body.scrollHeight);if(spoken)voiceAnswer(reply);
+  reply=reply.replace(/\*\*|__/g,"");if(pic&&P.l.includes(pic)){pic.a=reply;photoKeep(pic)}const m2=CH.get(key);m2.push({r:"a",t:reply});CH.set(key,m2);S.chatBusy=false;render();scrollTo(0,document.body.scrollHeight);if(spoken)voiceAnswer(reply);
 }
 function vChat(){
   const p=plants().find(x=>x.id===S.sel),key=p?p.id:"all",msgs=CH.get(key);
@@ -1435,8 +1478,8 @@ function vChat(){
   return `<button class="back" data-a="${p?"open":"home"}" data-id="${p?esc(p.id):""}">${ico.back} ${p?esc(p.name):"Plants"}</button>
   <div style="display:flex;align-items:center;gap:10px;margin:0 4px 2px">${SPROUT(76,S.chatBusy?"think":"")}<h1 style="font-size:28px;margin:0;letter-spacing:-.5px">Sprout</h1></div>
   <div class="sub" style="margin-bottom:10px">${p?"I can see this plant's sensor readings and any photo you add.":"I can see the sensor readings of all your plants."}</div>
-  <div class="chat">${msgs.length?msgs.map(m=>m.r==="a"?`<div class="arow">${SPROUT(30)}<div class="bub a">${esc(m.t)}</div></div>`:`<div class="bub u">${m.img?'<div class="ph1">Photo sent</div>':""}${esc(m.t)}</div>`).join(""):`<div class="note" style="margin:8px 4px">Hi, I am Sprout. Try: "Why are the leaves yellow?" or "Is it getting enough light?" You can attach a photo, or tap the microphone and talk to me.</div>`}${S.chatBusy?`<div class="arow">${SPROUT(30,"think")}<div class="bub a typing" aria-label="Thinking"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i></div></div>`:""}</div>
-  ${V.on?voicePanel():`<div class="composer">${S.chatImg?`<div class="note" style="margin:0 0 6px">Photo attached. <button class="lnk" data-a="chatnoimg">Remove</button></div>`:""}
+  <div class="chat">${msgs.length?msgs.map(m=>m.r==="a"?`<div class="arow">${SPROUT(30)}<div class="bub a">${esc(m.t)}</div></div>`:`<div class="bub u">${chatPhoto(m)}${m.img&&m.t==="(photo)"?"":esc(m.t)}</div>`).join(""):`<div class="note" style="margin:8px 4px">Hi, I am Sprout. Try: "Why are the leaves yellow?" or "Is it getting enough light?" You can attach a photo, or tap the microphone and talk to me.</div>`}${S.chatBusy?`<div class="arow">${SPROUT(30,"think")}<div class="bub a typing" aria-label="Thinking"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i></div></div>`:""}</div>
+  ${V.on?voicePanel():`<div class="composer">${S.chatImg?`<div class="note" style="margin:0 0 6px;display:flex;align-items:center;gap:10px"><img src="${S.chatImg}" alt="" style="width:52px;height:52px;border-radius:12px;object-fit:cover">Photo ready to send. <button class="lnk" data-a="chatnoimg">Remove</button></div>`:""}
    <div class="ask"><textarea data-c="draft" rows="2" placeholder="${esc(hint)}">${esc(S.draft||"")}</textarea>${MIC}</div>
    <div class="row" style="margin-top:6px"><button class="btn alt" data-a="chatcam" style="margin-top:0">Take photo</button><button class="btn alt" data-a="chatpic" style="margin-top:0">Choose photo</button><button class="btn" data-a="chatsend" style="margin-top:0">Send</button></div></div>`}`;
 }
@@ -1753,7 +1796,7 @@ function shareCard(){
 /* ---------- Guest phone ---------- */
 let gT=null;
 const standalone=()=>navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
-function guestOut(){if(me.status==="none")return;me={status:"none"};S.ha="idle";S.sh=S.inv=null;S.plants=[];S.sensors={};syncReady=syncDirty=false;["ph.plants","ph.base","ph.geo","ph.chat"].forEach(k=>localStorage.removeItem(k));clearInterval(gT);gT=null;render()}
+function guestOut(){if(me.status==="none")return;me={status:"none"};S.ha="idle";S.sh=S.inv=null;S.plants=[];S.sensors={};syncReady=syncDirty=false;["ph.plants","ph.base","ph.geo","ph.chat"].forEach(k=>localStorage.removeItem(k));P.l.slice().forEach(x=>photoDrop(x.id));clearInterval(gT);gT=null;render()}
 async function guestStart(){
   clearTimeout(wsTimer);
   const again=()=>{wsTimer=setTimeout(guestStart,me.status==="pending"?2500:Math.min(30000,2000*(++retry)))};
@@ -1818,7 +1861,7 @@ function render(){
   const now=Date.now(),since=(k,v)=>{const o=ANIM[k];if(!o||o.v!==v)ANIM[k]={v,at:now};return now-ANIM[k].at},e=since("e",S.view+(S.view==="detail"||S.view==="chat"?S.sel:"")),c=since("c",[S.view,S.sel,S.hm,S.hr].join()),g=since("m",S.msg);
   for(const [k,x] of [["--e",e],["--c",c],["--m",g]])app.style.setProperty(k,-x+"ms");
   app.className=(e<1300?"enter ":"")+(c<1300?"draw":"");
-  app.innerHTML=v+(S.msg?`<div class="msg toast">${esc(S.msg)}</div>`:"");
+  app.innerHTML=v+compareView()+photoView()+(S.msg?`<div class="msg toast">${esc(S.msg)}</div>`:"");
   if(e<1300)app.querySelectorAll(".scene,.hero,.card,.sect,.todo").forEach((x,i)=>x.style.setProperty("--i",Math.min(i,9)));
 }
 
@@ -1870,8 +1913,16 @@ document.addEventListener("click",e=>{
   else if(a==="hop"){const v=t.querySelector(".sp");if(v)poke(v);return}
   else if(a==="moved"){const p=S.plants.find(x=>x.id===id);if(p){p.moved=Date.now();savePlants();cheer("move","A new spot for "+p.name);flash("New average starts tomorrow.")}}
   else if(a==="chat"){S.sel=id||null;S.view="chat";scrollTo(0,0)}
-  else if(a==="chatcam"){pickPhoto(d=>{S.chatImg=d;render()},true);return}
-  else if(a==="chatpic"){pickPhoto(d=>{S.chatImg=d;render()});return}
+  else if(a==="chatcam"){pickPhoto((d,f,w,h)=>{S.chatImg=d;S.chatWH=[w,h];render()},true);return}
+  else if(a==="chatpic"){pickPhoto((d,f,w,h)=>{S.chatImg=d;S.chatWH=[w,h];render()});return}
+  else if(a==="look"){if(id)S.look=id}
+  else if(a==="unlook")S.look=null;
+  else if(a==="histcam"||a==="histpic"){const p=plants().find(x=>x.id===id),cam=a==="histcam";pickPhoto((d,f,w,h)=>{photoAdd(p,d,w,h,"",cam?0:f.lastModified);render()},cam);return}
+  else if(a==="cmp"){const l=photosOf(id);if(l.length<2)return;S.cmp={key:id,a:l[0].id,b:l[l.length-1].id,side:"a"}}
+  else if(a==="cmpside")S.cmp.side=t.dataset.v;
+  else if(a==="cmppick"){const c=S.cmp;c[c.side]=id;const A=P.l.find(x=>x.id===c.a),B=P.l.find(x=>x.id===c.b);if(A.t>B.t){[c.a,c.b]=[c.b,c.a];c.side=c.side==="a"?"b":"a"}}
+  else if(a==="uncmp")S.cmp=null;
+  else if(a==="delphoto"){if(confirm("Delete this photo from this device?")){photoDrop(id);S.look=null}}
   else if(a==="chatnoimg"){S.chatImg=""}
   else if(a==="chatsend"){chatSend();return}
   else if(a==="vstart"){voiceStart();return}
@@ -1895,7 +1946,7 @@ document.addEventListener("click",e=>{
   else if(a==="useid"){const x=(S.identify.results||[])[+t.dataset.i];
     if(x&&t.dataset.ctx==="add"){S.addSensor=Object.assign(S.addSensor||{},{species:x.species||x.name});delete S.addSensor.ctype;delete S.addSensor.key;if(!S.addSensor.name)S.addSensor.name=x.name;S.identify=null}
     else if(x){const p=S.plants.find(q=>q.id===S.sel);if(p){p.species=x.species||x.name;delete p.ctype;delete p.key;if(/^(Plant|New plant|Other)/.test(p.name))p.name=x.name||p.name;const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;delete p.maxLux;savePlants();S.identify=null;flash("Care advice and limits updated for "+c.label)}}}
-  else if(a==="del"){if(confirm("Remove this plant from the app? The sensor stays in Home Assistant.")){S.plants=S.plants.filter(p=>p.id!==id);savePlants();S.view="home"}}
+  else if(a==="del"){if(confirm("Remove this plant from the app? The sensor stays in Home Assistant.")){S.plants=S.plants.filter(p=>p.id!==id);savePlants();photosOf(id).forEach(x=>photoDrop(x.id));S.view="home"}}
   else if(a==="save"){
     const ad=S.addSensor||{},fs=freeSensors(),sensor=ad.sensor!=null?ad.sensor:fs[0]||"";
     if(S.btc&&!S.btc.plant){btShow("First tell me if this sensor is new.");return}
@@ -1950,7 +2001,7 @@ async function selfUpdate(){
   }catch(e){}
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")selfUpdate()});
-finishLogin().then(()=>{selfUpdate();if(!isDemo())connectHA();render()});
+photoLoad();finishLogin().then(()=>{selfUpdate();if(!isDemo())connectHA();render()});
 render();
 </script>
 </body>
