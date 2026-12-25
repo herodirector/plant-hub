@@ -678,15 +678,24 @@ function histCard(p,r){
    ${seg(RANGES,range,"hr")}
    ${histChart(p,m,range)}${read}</div>`;
 }
+// Home Assistant already hears this plant's sensor, but its moisture has not come in yet (a sensor sends one value at a time)
+var S_part={};
+function partOf(p){
+  const c=p.sensor&&p.sensor.startsWith("phone_")&&codeOf(p.code),k=c&&Object.keys(S_part).find(x=>codeOf(S_part[x])===c),s=k&&S.sensors[k];
+  if(!s||s.moisture)return null;
+  const t=Math.max((S.heard[S_part[k]]||0)*1000,...Object.values(s).map(v=>+new Date(v.updated)||0)),ph=(S.sensors[p.sensor]||{}).moisture;
+  return ph&&t-new Date(ph.updated)<36e5?null:{s,t}; // a phone reading from the last hour is good enough
+}
 function readingsOf(p){
   if(p.demo) return {moisture:p.demo.moisture,temperature:p.demo.temperature,illuminance:isNight()?0:p.demo.illuminance,conductivity:p.demo.conductivity,battery:p.demo.battery,age:0};
-  const s=p.sensor&&S.sensors[p.sensor]; if(!s) return null;
+  const part=!p.demo&&partOf(p),s=part?part.s:p.sensor&&S.sensors[p.sensor]; if(!s) return null;
   const num=k=>{const v=s[k];return v&&v.state!=="unavailable"&&v.state!=="unknown"&&!isNaN(+v.state)?+v.state:null};
   const ages=Object.values(s).map(v=>(Date.now()-new Date(v.updated).getTime())/36e5);
-  return {moisture:num("moisture"),temperature:num("temperature"),illuminance:num("illuminance"),conductivity:num("conductivity"),battery:num("battery"),age:ages.length?Math.min(...ages):99};
+  return {moisture:num("moisture"),temperature:num("temperature"),illuminance:num("illuminance"),conductivity:num("conductivity"),battery:num("battery"),age:ages.length?Math.min(...ages):99,wait:!!part};
 }
 function statusOf(p){
   const r=readingsOf(p);
+  if(r&&r.wait) return {lvl:"none",label:"Waiting for moisture",issues:["Waiting for moisture"],r};
   if(!r||r.moisture==null) return {lvl:"none",label:p.demo||p.sensor?"No data":"No sensor",issues:[],r};
   if(r.age>8) return {lvl:"none",label:"No signal",issues:["No signal for "+Math.round(r.age)+" h"],r};
   const issues=[];let lvl="ok";const L=limits(p);
@@ -826,7 +835,7 @@ function loadAddrs(){
   let ents=null,devs=null;
   const done=()=>{if(!ents||!devs)return;
     const byDev={};devs.forEach(d=>{const c=(d.connections||[]).find(x=>x[0]==="bluetooth");if(c)byDev[d.id]=c[1]});
-    ents.forEach(e=>{const m=/^sensor\.(.+)_moisture$/.exec(e.entity_id);if(m&&e.device_id&&byDev[e.device_id])S_addr[m[1]]=byDev[e.device_id]});useHaSensors();render()};
+    ents.forEach(e=>{const m=/^sensor\.(.+)_(moisture|temperature|illuminance|conductivity)$/.exec(e.entity_id),a=m&&e.device_id&&byDev[e.device_id];if(a){if(m[2]==="moisture")S_addr[m[1]]=a;else S_part[m[1]]=a}});useHaSensors();render()};
   wsCall({type:"config/entity_registry/list"},m=>{ents=m.success?m.result:[];done()});
   wsCall({type:"config/device_registry/list"},m=>{devs=m.success?m.result:[];done()});
 }
@@ -851,7 +860,7 @@ function ingest(states){
     const at=st.attributes||{},isNew=!S.sensors[m[1]]||!S.sensors[m[1]][m[2]];
     // After a Home Assistant restart a phone reading gets a new date, so its own date counts
     (S.sensors[m[1]]=S.sensors[m[1]]||{})[m[2]]={state:st.state,updated:at.plant_hub_at&&m[1].startsWith("phone_")?new Date(at.plant_hub_at*1000).toISOString():st.last_updated};
-    if(isNew&&m[2]==="moisture"&&S.statesIn&&!m[1].startsWith("phone_"))setTimeout(loadAddrs,1500); // Home Assistant just started reading this sensor
+    if(isNew&&m[2]!=="battery"&&S.statesIn&&!m[1].startsWith("phone_"))setTimeout(loadAddrs,1500); // Home Assistant just started reading this sensor
     if(m[2]==="moisture"&&at.plant_hub_boot&&!S_dev[m[1]])S_bt[m[1]]={b:at.plant_hub_boot,t:at.plant_hub_at,code:at.plant_hub_code||""};
   }
 }
@@ -905,7 +914,9 @@ const sensorCode=k=>codeOf(S_addr[k])||codeOf(S_bt[k]&&S_bt[k].code);
 function agoText(k){const u=S.sensors[k]&&S.sensors[k].moisture&&S.sensors[k].moisture.updated;if(!u)return "";const m=Math.max(0,Math.round((Date.now()-new Date(u))/6e4));return m<2?"just now":m<60?m+" min ago":m<2880?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"}
 const minAgo=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4));return m<2?"just now":m<60?m+" min ago":m<2880?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"};
 function readAge(p){
-  if(p.demo||!p.sensor)return "";const s=S.sensors[p.sensor];if(!s||!s.moisture)return "";
+  if(p.demo||!p.sensor)return "";const w=partOf(p),s=S.sensors[p.sensor];
+  if(w)return `<div class="note" style="margin:2px 0 10px;color:#FFE066">Sensor heard ${minAgo(w.t)}. Its moisture has not come in yet, the last one was ${s&&s.moisture?s.moisture.state+"%, "+agoText(p.sensor):"never read"}. For the number now, stand next to it and tap Read now.</div>`;
+  if(!s||!s.moisture)return "";
   if(p.sensor.startsWith("phone_"))return `<div class="note" style="margin:2px 0 10px;color:#FFE066">Read once with a phone, ${agoText(p.sensor)}. It does not change until you read the sensor again.</div>`;
   const t=Math.max((S.heard[S_addr[p.sensor]]||0)*1000,...Object.values(s).map(v=>+new Date(v.updated)||0)),old=Date.now()-t>2*36e5;
   return `<div class="note" style="margin:2px 0 10px${old?";color:#FFE066":""}">Sensor heard ${minAgo(t)}, moisture last changed ${agoText(p.sensor)}.${old?" It may be out of range or need a battery.":" After watering, allow 10 minutes."}</div>`;
@@ -1051,7 +1062,7 @@ function vDetail(){
    <div style="padding:0 4px;position:relative"><div style="position:absolute;right:0;top:-74px">${SPROUT(92,moodOf(p,s))}</div><h1 style="padding-right:96px;font-size:30px;margin:0;letter-spacing:-.6px">${esc(p.name)}</h1><div class="sub" style="margin:2px 0 8px;font-style:italic">${esc(p.species||"")}${p.room?" · "+esc(p.room):""}</div>
    <span class="pill"><i class="dot ${s.lvl==="none"?"":s.lvl}"></i>${esc(s.lvl==="ok"?"Happy":s.issues.join(" · ")||s.label)}</span></div>
    ${todoFor(p,s)}
-   ${!p.demo&&!p.sensor?sensorPick(p):`<div class="sect" style="margin-top:14px"><div style="font-weight:700;font-size:18px">${!p.demo&&p.sensor.startsWith("phone_")&&agoText(p.sensor)?"Last reading, "+agoText(p.sensor):"Latest reading"}</div>${readAge(p)}
+   ${!p.demo&&!p.sensor?sensorPick(p):`<div class="sect" style="margin-top:14px"><div style="font-weight:700;font-size:18px">${!p.demo&&p.sensor.startsWith("phone_")&&!partOf(p)&&agoText(p.sensor)?"Last reading, "+agoText(p.sensor):"Latest reading"}</div>${readAge(p)}
      ${gauge("Moisture",r.moisture,"%",100,L.minMoisture,mLvl)}
      ${gauge("Light",r.illuminance,isNight()?" lx · night":" lx",Math.max(20000,L.minLux*2),null,"")}
      ${r.illuminance==null?"":`<div class="note" style="margin:-4px 0 12px">${lightNow(p,r)}</div>`}
