@@ -9,5 +9,5 @@ aapt2 link -o "$O/a.apk" -I "$FRAMEWORK" --manifest AndroidManifest.xml "$O/res.
 javac -nowarn --release 8 -classpath "$FRAMEWORK" -d "$O/classes" src/shop/designhero/planthub/*.java
 dalvik-exchange --dex --min-sdk-version=26 --output="$O/classes.dex" "$O/classes"
 (cd "$O" && zip -q -j a.apk classes.dex && zipalign -f 4 a.apk b.apk)
-apksigner sign --ks "$KEYSTORE" --ks-pass env:KEYPASS --out "$O/plant-hub.apk" "$O/b.apk"
+apksigner sign --v1-signing-enabled false --ks "$KEYSTORE" --ks-pass env:KEYPASS --out "$O/plant-hub.apk" "$O/b.apk"
 apksigner verify --verbose --min-sdk-version 26 "$O/plant-hub.apk" | head -4

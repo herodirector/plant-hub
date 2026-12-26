@@ -6,6 +6,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -17,6 +19,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 /** Shows the Plant Hub page and gives it what a browser does not: live Bluetooth signals, sensors by number, and speech. */
 public class MainActivity extends Activity {
@@ -34,7 +37,17 @@ public class MainActivity extends Activity {
     super.onCreate(b);
     web = new WebView(this);
     web.setBackgroundColor(0xFF121A13);
-    setContentView(web);
+    FrameLayout box = new FrameLayout(this);
+    box.setBackgroundColor(0xFF121A13);
+    box.addView(web);
+    // Android 15 and later draws apps under the status bar and the keyboard: keep the page clear of both
+    box.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+      @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) {
+        v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom());
+        return i.consumeSystemWindowInsets();
+      }
+    });
+    setContentView(box);
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
     s.setDomStorageEnabled(true);
