@@ -181,6 +181,41 @@ h1,.nm,.n,.rh,.say,.btn,.sect>div:first-child{font-family:Fredoka,-apple-system,
 <input id="file" type="file" accept="image/*" style="display:none">
 <input id="cam" type="file" accept="image/*" capture="environment" style="display:none">
 <script>
+/* ---------- Inside the Android app (folder android): Bluetooth and speech come from the phone itself ---------- */
+const APP=window.PlantHubApp&&typeof PlantHubApp.call==="function"?PlantHubApp:null;
+const appWait={};let appN=0;
+const appDo=(cmd,args)=>new Promise((ok,no)=>{const id="a"+(++appN);appWait[id]={ok,no};APP.call(id,cmd,JSON.stringify(args||{}))});
+let appLine=Promise.resolve(); // a sensor takes one step at a time
+const appStep=(cmd,args)=>{const p=appLine.then(()=>appDo(cmd,args));appLine=p.catch(()=>{});return p};
+// The same shape as the browser's Bluetooth device, so everything that reads a sensor works with both
+function appDev(mac){
+  const hex=b=>[...new Uint8Array(b.buffer||b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+  const chr=(svc,ch)=>({readValue:async()=>{const h=await appStep("read",{svc,ch});return new DataView(new Uint8Array((h.match(/../g)||[]).map(x=>parseInt(x,16))).buffer)},
+    writeValueWithResponse:b=>appStep("write",{svc,ch,hex:hex(b)}),writeValue:b=>appStep("write",{svc,ch,hex:hex(b)})});
+  const srv={getPrimaryService:async svc=>({getCharacteristic:async ch=>chr(svc,ch)}),getPrimaryServices:async()=>[],disconnect(){}};
+  const gatt={connect:async()=>{await appStep("connect",{mac});return srv},disconnect(){appDo("disconnect").catch(()=>{})}};
+  srv.disconnect=gatt.disconnect;
+  return {id:mac,mac,name:"Flower care",gatt};
+}
+if(APP){
+  const T=new EventTarget(),ears={};
+  window.PHApp={
+    reply(id,ok,v){const w=appWait[id];delete appWait[id];if(w)ok?w.ok(v):w.no(new Error(v))},
+    heard(mac,rssi,h){const e=new Event("advertisementreceived");e.rssi=rssi;e.mac=mac;e.serviceData=new Map([["0000fe95-0000-1000-8000-00805f9b34fb",new DataView(new Uint8Array((h.match(/../g)||[]).map(x=>parseInt(x,16))).buffer)]]);T.dispatchEvent(e)},
+    scanfail(m){if(F.on){findStop();F.err=m;render()}},
+    words(id,t){if(ears[id])ears[id](t)}
+  };
+  const def=(o,k,v)=>{try{Object.defineProperty(o,k,{value:v,configurable:true})}catch(e){}};
+  def(navigator,"bluetooth",{addEventListener:T.addEventListener.bind(T),removeEventListener:T.removeEventListener.bind(T),
+    requestLEScan:async()=>{await appDo("scan");return {stop(){appDo("scanstop").catch(()=>{})}}},
+    requestDevice:async()=>{throw new Error("open the plant and tap Read now first, so I know its sensor")}});
+  def(window,"SpeechSynthesisUtterance",function(t){this.text=t;this.pitch=this.rate=1;this.lang="en-US"});
+  def(window,"speechSynthesis",{getVoices:()=>[],cancel(){appDo("hush").catch(()=>{})},speak(u){if(!u.text.trim())return;appDo("say",{text:u.text,pitch:u.pitch,rate:u.rate,lang:u.lang}).then(()=>u.onend&&u.onend(),()=>u.onerror&&u.onerror())}});
+  def(window,"SpeechRecognition",class{
+    start(){const id="a"+(appN+1);ears[id]=t=>this.onresult&&this.onresult({results:[[{transcript:t}]]});const end=()=>{delete ears[id];if(this.onend)this.onend()};appDo("listen",{lang:this.lang}).then(end,e=>{if(this.onerror)this.onerror({error:e.message});end()})}
+    abort(){appDo("listenstop").catch(()=>{})}});
+}
+
 "use strict";
 /* ---------- species presets (starting values you can tune per plant) ---------- */
 const PRESETS=[
@@ -997,6 +1032,14 @@ const prettySensor=k=>k.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
 var S_adv={}; // sensors Home Assistant's Bluetooth hears, with the address Chrome hides: {address: {m,t,l,c}}
 S.heard={}; // address: when Home Assistant last heard it, in seconds
 function listenBt(){if(wsCall({type:"bluetooth/subscribe_advertisements"}))S.advId=wsId}
+// One broadcast of a plant sensor carries one value. Gives [t, l, m or c, value]
+function fe95Value(h){
+  // frame: 2 control, 2 product, 1 counter, 6 address, 1 capability, then type (2), length (1), value
+  const m=/^.{24}(0410|0710|0810|0910)(..)(.+)$/.exec(h);if(!m)return null;
+  const n=parseInt(m[2],16),by=m[3].slice(0,n*2).match(/../g)||[];if(by.length!==n)return null;
+  let v=by.reduceRight((x,y)=>x*256+parseInt(y,16),0);if(m[1]==="0410"){if(v>32767)v-=65536;v/=10}
+  return [{"0410":"t","0710":"l","0810":"m","0910":"c"}[m[1]],v];
+}
 function hearBt(ev){
   let fresh=false,news=false;
   for(const a of (ev&&ev.add)||[]){
@@ -1004,11 +1047,7 @@ function hearBt(ev){
     if(!/^flower|^plant|^grow care/i.test(a.name||"")&&h.slice(4,8)!=="9800")continue; // 0x0098 is the plant sensor
     if(!S_adv[a.address]){S_adv[a.address]={};fresh=true}
     if(a.time>(S.heard[a.address]||0)){S.heard[a.address]=a.time;news=true}
-    // frame: 2 control, 2 product, 1 counter, 6 address, 1 capability, then type (2), length (1), value
-    const m=/^.{24}(0410|0710|0810|0910)(..)(.+)$/.exec(h);if(!m)continue;
-    const n=parseInt(m[2],16),by=m[3].slice(0,n*2).match(/../g)||[];if(by.length!==n)continue;
-    let v=by.reduceRight((x,y)=>x*256+parseInt(y,16),0);if(m[1]==="0410"){if(v>32767)v-=65536;v/=10}
-    S_adv[a.address][{"0410":"t","0710":"l","0810":"m","0910":"c"}[m[1]]]=v;
+    const f=fe95Value(h);if(f)S_adv[a.address][f[0]]=f[1];
   }
   if(news&&S.view==="detail")render();
   if(fresh&&S.view==="add")render();
@@ -1227,7 +1266,7 @@ function vDetail(){
    <datalist id="names">${NAMES.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`;
 }
 // One free sensor is taken by itself. With more, the person picks
-const addKey=()=>{const a=S.addSensor||{},fs=freeSensors();return a.sensor!=null&&(!a.sensor||fs.includes(a.sensor))?a.sensor:fs.length===1?fs[0]:""};
+const addKey=()=>{const a=S.addSensor||{},fs=freeSensors();return a.sensor!=null&&(!a.sensor||fs.includes(a.sensor)||(S_bt[a.sensor]&&!S.sensors[a.sensor]&&!S.plants.some(p=>p.sensor===a.sensor)))?a.sensor:fs.length===1&&liveFree().length===1?fs[0]:""};
 function vAdd(){
   const fs=freeSensors();
   const a=S.addSensor||{};
@@ -1239,7 +1278,7 @@ function vAdd(){
   const photo=a.photo||(pr&&pr.photo)||"";
   return `<button class="back" data-a="back">${ico.back} Back</button><div class="top"><h1>Add plant</h1></div>
    <div class="sect">
-   <label class="f" style="margin-top:0">1. Sensor</label>${sel?`<div style="font-size:17px"><b style="color:#7CE69A">✓ ${sensorCode(sel)?"Sensor "+sensorCode(sel):"Connected"}.</b> Soil at ${esc(S.sensors[sel].moisture.state)}%</div><div class="note" style="margin-top:4px">Not in this plant? <button class="lnk" data-a="nosensor">Use another one</button></div>`:`${fs.length?`<div class="note" style="margin:0 0 4px">Which one is in this plant?</div>${fs.map(k=>`<button class="btn alt" data-a="picks" data-key="${esc(k)}">The one that shows ${esc(S.sensors[k].moisture.state)}% moisture</button>`).join("")}`:`<div class="note" style="margin:0 0 4px">Push the sensor into the soil. No sensor? Skip this, you can add one later.</div>`}${phoneBox("Connect the sensor")}`}
+   <label class="f" style="margin-top:0">1. Sensor</label>${sel?`<div style="font-size:17px"><b style="color:#7CE69A">✓ ${sensorCode(sel)?"Sensor "+sensorCode(sel):"Connected"}.</b>${S.sensors[sel]&&S.sensors[sel].moisture?` Soil at ${esc(S.sensors[sel].moisture.state)}%`:""}</div><div class="note" style="margin-top:4px">Not in this plant? <button class="lnk" data-a="nosensor">Use another one</button></div>`:`${fs.length?`<div class="note" style="margin:0 0 4px">Which one is in this plant?</div>${fs.map(k=>`<button class="btn alt" data-a="picks" data-key="${esc(k)}">The one that shows ${esc(S.sensors[k].moisture.state)}% moisture</button>`).join("")}`:`<div class="note" style="margin:0 0 4px">Push the sensor into the soil. No sensor? Skip this, you can add one later.</div>`}${phoneBox("Connect the sensor")}`}
    <label class="f">2. Photo of the plant</label>
    <div class="row" style="align-items:center">${photoBox({name:a.name||a.species||"?",photo},"","width:84px;height:84px;border-radius:18px;flex:none")}<div><button class="btn alt" style="margin-top:0" data-a="addcam">Take photo</button><button class="btn alt" data-a="addphoto">Choose from library</button>${a.photo?`<button class="btn" data-a="addident">Identify this plant</button>`:""}</div></div>
    ${identBox("add")}
@@ -1574,11 +1613,12 @@ const closeKey=()=>{const k=document.getElementById("pickkey");if(k)k.remove()};
 // Where Chrome allows it (its two Bluetooth switches are on), a sensor picked once on this phone is found again without the list,
 // and its number comes with its own broadcast. Without them the number comes from what Home Assistant hears, see guessCode
 async function devAgain(p){
+  if(APP){const m=S.devNo===p.id?"":S_addr[p.sensor]||p.mac;return m?appDev(m):null}
   if(S_dev[p.sensor])return S_dev[p.sensor];
   const id=LS.get("ph.devs",{})[p.id];if(!id||S.devNo===p.id||!navigator.bluetooth.getDevices)return null;
   try{return (await navigator.bluetooth.getDevices()).find(d=>d.id===id)||null}catch(e){return null}
 }
-const devKeep=(p,d)=>{if(d.id)LS.set("ph.devs",Object.assign(LS.get("ph.devs",{}),{[p.id]:d.id}))};
+const devKeep=(p,d)=>{if(d.id&&!d.mac)LS.set("ph.devs",Object.assign(LS.get("ph.devs",{}),{[p.id]:d.id}))};
 async function sensorNumber(dev){
   if(!dev.watchAdvertisements)return "";
   const stop=new AbortController();
@@ -1588,17 +1628,19 @@ async function sensorNumber(dev){
     dev.watchAdvertisements({signal:stop.signal}).catch(no)})])}
   catch(e){return ""}finally{stop.abort()}
 }
-async function phoneScan(want){
+async function phoneScan(want,list,found){
   S.btc=null;const goal=want&&S.plants.find(p=>p.id===want);
   const pr=btProblem();
   if(pr){btSay(pr==="secure"?"secure":"This browser cannot use Bluetooth. Use Chrome on an Android phone.");return}
   let dev,step="choosing sensor";
-  const known=goal&&await devAgain(goal); // picked before since Chrome was opened: no list needed
+  const known=found||goal&&await devAgain(goal); // picked before since Chrome was opened: no list needed
+  if(!known&&(APP||goal&&!list&&plantCode(goal))&&canScan()){findStart(want,!!goal&&!!plantCode(goal));return}
+  if(S.view==="find"){findStop();S.view=goal?"detail":"add";if(goal)S.sel=want;render()}
   try{dev=known||await chooseSensor(goal?plantCode(goal):"",goal?goal.name:"")}
   catch(e){btSay(/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e));return}
   btSay("Paired. Reading the sensor, keep the phone next to it…");
   try{
-    const num=(!goal||!plantCode(goal)||!known)&&await sensorNumber(dev)||"";
+    const num=dev.mac?codeOf(dev.mac):(!goal||!plantCode(goal)||!known)&&await sensorNumber(dev)||"";
     step="connecting";
     const g=await Promise.race([dev.gatt.connect(),new Promise((_,r)=>setTimeout(()=>r(new Error("timed out, move closer and try again")),20000))]);
     step="finding the sensor service on "+(dev.name||"device");await new Promise(r=>setTimeout(r,1500));
@@ -1633,7 +1675,10 @@ async function phoneScan(want){
     const b=clock?at-clock:null,c={dev,v,b,t:at,key:"phone_"+hash8(dev.id||dev.name||"x"),code:num,goal:goal?goal.id:""};
     const seen=Object.keys(S_dev).find(k=>S_dev[k]===dev||S_dev[k].id===dev.id);
     const own=S.plants.find(p=>p.sensor===(seen||c.key)),free=seen||c.key; // same Chrome session: the device id still counts
-    const hit=own?{plant:own}:S.sensors[free]?{key:free}:matchClock(b,at);
+    let hit=own?{plant:own}:S.sensors[free]?{key:free}:matchClock(b,at);
+    if(num){ // the sensor's own number decides. Two sensors that got a new battery minutes apart look alike by their clocks
+      const pn=S.plants.find(p=>plantCode(p)===num),kn=freeSensors().find(k=>sensorCode(k)===num);
+      hit=pn?{plant:pn}:kn?{key:kn}:hit&&hit.plant&&(plantCode(hit.plant)||goal&&hit.plant!==goal)?null:hit}
     if(hit&&hit.plant&&!plantCode(hit.plant))c.code=c.code||guessCode(v);
     if(hit&&hit.plant){await btLink(c,hit.plant,false);useHaSensors()}
     else{
@@ -1642,7 +1687,7 @@ async function phoneScan(want){
       else if(!goal.bt||known){await btLink(c,goal,false);useHaSensors()}
       else{S.btc=c;btShow("")} // its clock differs from last time: a new battery, or another plant's sensor. Only the person knows
     }
-  }catch(e){try{dev.gatt.disconnect()}catch(_){}if(known){delete S_dev[goal.sensor];S.devNo=goal.id}
+  }catch(e){try{dev.gatt.disconnect()}catch(_){}if(known&&goal){delete S_dev[goal.sensor];S.devNo=goal.id}
     btSay("I could not read the sensor. Hold the phone right next to it and try again. (Problem while "+step+": "+(e.message||e)+")")}
 }
 async function btClock(g){
@@ -1675,7 +1720,7 @@ async function btLink(c,p,asked){
   else await btSave(p.sensor,Object.assign({},c,{code:c.code||p.code}));
   if(c.b)p.bt={b:c.b,t:c.t};
   if(codeOf(c.code)&&!codeOf(S_addr[p.sensor]))p.code=codeOf(c.code);
-  S_dev[p.sensor]=c.dev;devKeep(p,c.dev);S.devNo="";S.btc=c.goal===p.id?null:Object.assign({},c,{plant:p.id,asked});savePlants();
+  S_dev[p.sensor]=c.dev;devKeep(p,c.dev);if(c.dev.mac)p.mac=c.dev.mac;S.devNo="";S.btc=c.goal===p.id?null:Object.assign({},c,{plant:p.id,asked});savePlants();
   btShow(c.goal===p.id?(plantCode(p)?"Sensor "+plantCode(p)+" saved on "+p.name+". ":"Sensor saved on "+p.name+". ")+btVals(c.v):"");
 }
 // Free sensor: select it for the plant being added
@@ -1701,7 +1746,7 @@ async function histRead(p){
   if(btProblem()){flash("Open Plant Hub in Chrome on Android to read the sensor.");return}
   if(S.ha!=="online"){flash("Not connected to Home Assistant.");return}
   let dev,g,lock;const say=t=>{S.hb={id:p.id,t};render()};
-  try{dev=S_dev[p.sensor]||await chooseSensor()}catch(e){flash(/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e));return}
+  try{dev=await devAgain(p)||await chooseSensor()}catch(e){flash(/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e));return}
   say("Connecting, keep the phone next to the sensor...");
   try{
     try{lock=await navigator.wakeLock.request("screen")}catch(e){}
@@ -1745,7 +1790,7 @@ function statImport(meta,stats){
 async function phoneBlink(key){
   const pr=btProblem();if(pr){flash(pr==="secure"?"Open Plant Hub at its https address to use Bluetooth.":"This browser cannot use Bluetooth. Use Chrome on an Android phone.");return}
   const p=S.plants.find(x=>x.sensor===key);let dev;
-  try{dev=S_dev[key]||await chooseSensor(p?plantCode(p):sensorCode(key),p?p.name:"")}catch(e){flash(/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e));return}
+  try{dev=p&&await devAgain(p)||S_dev[key]||await chooseSensor(p?plantCode(p):sensorCode(key),p?p.name:"")}catch(e){flash(/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e));return}
   flash("Connecting. Watch the light on the sensor.");
   try{
     const g=await Promise.race([dev.gatt.connect(),new Promise((_,r)=>setTimeout(()=>r(new Error("no answer, move closer and try again")),20000))]);
@@ -1756,10 +1801,88 @@ async function phoneBlink(key){
 }
 function phoneBox(label,id){
   if(GUEST||isDemo())return "";
-  const pr=btProblem(),m=S.btmsg||"";
+  const pr=btProblem(),m=S.btmsg||"",p=S.plants.find(x=>x.id===id);
   if(pr==="secure")return `<div class="note" style="color:#FFE066">Open Plant Hub at its https address to read a sensor with this phone.</div>`;
   if(pr)return `<div class="note">To connect a sensor by hand, open Plant Hub in Chrome on an Android phone and stand next to the plant.</div>`;
-  return `${S.btc?"":`<button class="btn" data-a="${id?"readnow":"phonescan"}" data-id="${esc(id||"")}">${label}</button><div class="note" style="margin-top:6px">Stand next to the plant first.</div>`}${btCard()}${m?`<div class="note" style="margin-top:8px">${esc(m)}</div>`:""}`;
+  return `${S.btc?"":`<button class="btn" data-a="${canScan()&&!(p&&plantCode(p))?"find":id?"readnow":"phonescan"}" data-id="${esc(id||"")}">${label}</button><div class="note" style="margin-top:6px">Stand next to the plant first.</div>`}${btCard()}${m?`<div class="note" style="margin-top:8px">${esc(m)}</div>`:""}`;
+}
+/* ---------- Sensor detector: beeps faster the closer the phone is, like a metal detector ---------- */
+// Needs live Bluetooth signals. Chrome only gives those to a page after its experimental web features switch is turned on
+const canScan=()=>!GUEST&&!isDemo()&&!btProblem()&&!!navigator.bluetooth.requestLEScan;
+const F={on:false,seen:{},hit:"",skip:[]}; // seen: address: {r: smoothed signal, t: last heard, n: times heard, v: values}
+const near=r=>Math.max(0,Math.min(1,(r+92)/40)); // -92 dBm is far away, -52 is touching it
+const usedCode=(c,id)=>S.plants.some(p=>p.id!==id&&plantCode(p)===c);
+function findHear(e){
+  let h="";try{const d=e.serviceData&&e.serviceData.get(btUuid("fe95"));if(d)h=[...new Uint8Array(d.buffer,d.byteOffset,d.byteLength)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(x){}
+  if(h.slice(4,8)!=="9800"||h.length<22||e.rssi==null)return; // only plant sensors, and only with their address
+  const a=h.slice(10,22).match(/../g).reverse().join(":").toUpperCase(),o=F.seen[a]=F.seen[a]||{r:e.rssi,n:0,v:{}};
+  o.r+=(e.rssi-o.r)*.4;o.n++;o.t=Date.now();const f=fe95Value(h);if(f)o.v[{t:"temperature",l:"illuminance",m:"moisture",c:"conductivity"}[f[0]]]=f[1];
+}
+async function findStart(id,read){
+  const p=S.plants.find(x=>x.id===id);findStop();
+  Object.assign(F,{seen:{},hit:"",skip:[],on:true,id:id||"",err:"",since:Date.now(),want:read&&p?plantCode(p):"",beep:0});
+  S.btc=null;S.btmsg="";S.fid=F.id;S.view="find";
+  try{F.ac=F.ac||new (window.AudioContext||window.webkitAudioContext)();F.ac.resume()}catch(e){}
+  render();
+  try{navigator.bluetooth.addEventListener("advertisementreceived",findHear);
+    const sc=await navigator.bluetooth.requestLEScan({acceptAllAdvertisements:true,keepRepeatedDevices:true});
+    if(!F.on||S.view!=="find"){sc.stop();return}
+    F.scan=sc;F.since=Date.now();F.timer=setInterval(findTick,120);navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>{F.lock=l},()=>{})}
+  catch(e){F.on=false;F.err=e.message||String(e);navigator.bluetooth.removeEventListener("advertisementreceived",findHear);render()}
+}
+function findStop(){
+  F.on=false;clearInterval(F.timer);
+  try{F.scan&&F.scan.stop()}catch(e){}F.scan=null;
+  try{F.lock&&F.lock.release()}catch(e){}F.lock=null;
+  if(navigator.bluetooth&&navigator.bluetooth.removeEventListener)navigator.bluetooth.removeEventListener("advertisementreceived",findHear);
+}
+function findBeep(k){
+  try{const c=F.ac,o=c.createOscillator(),g=c.createGain(),t=c.currentTime;o.frequency.value=500+900*k;g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);o.connect(g).connect(c.destination);o.start(t);o.stop(t+.1)}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate(25+30*k)}catch(e){}
+}
+function findTick(){
+  if(S.view!=="find"||document.visibilityState!=="visible"){findStop();if(S.view==="find")render();return}
+  const now=Date.now();
+  if(F.want||F.hit){ // the sensor is known: wait until it has said how wet the soil is
+    const a=F.hit||Object.keys(F.seen).find(x=>codeOf(x)===F.want),o=a&&F.seen[a];
+    if(o&&(APP||o.v.moisture!=null)&&(F.want||F.yes)){findDone(a);return}
+    const el=document.getElementById("fwait"),st=o?"Its signal is here. Waiting for the soil reading…":"Hold the phone next to the plant…";
+    if(el&&el.textContent!==st)el.textContent=st;
+    const sl=document.getElementById("fslow");if(sl)sl.hidden=now-(F.yes||F.since)<30000;
+    return;
+  }
+  const l=Object.keys(F.seen).filter(a=>now-F.seen[a].t<6000&&!usedCode(codeOf(a),F.id)&&!F.skip.includes(a)).sort((a,b)=>F.seen[b].r-F.seen[a].r),a=l[0],o=a&&F.seen[a],k=o?near(o.r):0;
+  const next=l[1]?o.r-F.seen[l[1]].r:99;
+  if(o&&o.n>=3&&k>=.72&&next>=6){F.hit=a;F.yes=0;findBeep(1);setTimeout(()=>findBeep(1),130);render();return}
+  const big=document.getElementById("fring"),tx=document.getElementById("ftext");
+  if(big)big.style.transform=`scale(${(.35+.65*k).toFixed(2)})`;
+  const used=!o&&Object.keys(F.seen).some(x=>now-F.seen[x].t<6000);
+  const t=!o?(used?"Only sensors of your other plants here. Move closer to the new one":now-F.since>15000?"I hear no free sensor yet. Walk to the plant":"Listening…"):k<.25?"Far away":k<.5?"Getting closer":k<.72?"Very close":"Touch the sensor with the phone";
+  if(tx&&tx.textContent!==t)tx.textContent=t;
+  if(o&&now-F.beep>1100-950*k){F.beep=now;findBeep(k)}
+}
+// Save what the detector found: the sensor's number goes on the plant at once
+async function findDone(a){
+  const o=F.seen[a],code=codeOf(a),id=F.id,want=F.want;findStop();
+  if(APP){F.hit="";phoneScan(id,true,appDev(a));return} // the app can connect to it by its number and read everything now
+  const own=S.plants.find(x=>x.id===id),live=Object.keys(S_addr).find(k=>codeOf(S_addr[k])===code),key=live||(own&&want&&own.sensor)||"phone_"+hash8(a);
+  const c={v:o.v,b:null,t:Math.round(Date.now()/1000),code};
+  try{
+    if(!key.startsWith("phone_")){if(o.v.moisture!=null)await btSaveHa(key,c)}else if(o.v.moisture!=null)await btSave(key,c);
+    S_bt[key]=Object.assign({},S_bt[key]&&own&&want?S_bt[key]:{},{code});
+    if(own){if(own.sensor&&own.sensor!==key)own.was=own.sensor;if(own.sensor!==key)delete own.bt;own.sensor=key;own.code=code;savePlants();S.sel=id;S.view="detail"}
+    else{S.addSensor=Object.assign(S.addSensor||{},{sensor:key});S.view="add"}
+    render();flash(`Sensor ${code}${own?" is saved on "+own.name:" is connected"}.${o.v.moisture!=null?" Soil at "+o.v.moisture+"%.":" The soil reading comes later."}`);
+  }catch(e){F.err="Not saved: "+(e.message||e);F.hit="";render()}
+}
+function vFind(){
+  const p=S.plants.find(x=>x.id===F.id),who=p?esc(p.name):"your new plant",wrap=(t,b)=>`<button class="back" data-a="back">${ico.back} Back</button><div class="sect" style="text-align:center;padding:24px 20px"><h1 style="font-size:28px;margin:0 0 8px">${t}</h1>${b}</div>`;
+  if(F.err)return wrap("The detector did not start",`<div class="note" style="font-size:16px">Turn on Bluetooth on this phone, then try again.</div><div class="note">${esc(F.err)}</div><button class="btn" data-a="find" data-id="${esc(F.id)}">Try again</button><button class="btn alt" data-a="${p?"readnow":"phonescan"}" data-id="${esc(F.id)}" data-list="1"${APP?" hidden":""}>Use the list instead</button>`);
+  if(!F.on)return wrap("Detector paused",`<button class="btn" data-a="find" data-id="${esc(F.id)}">Start again</button>`);
+  const slow=APP?"":`<div id="fslow" hidden><button class="btn alt" data-a="${p?"readnow":"phonescan"}" data-id="${esc(F.id)}" data-list="1">It takes long. Use the list instead</button></div>`;
+  if(F.want||F.yes)return wrap(F.want?"Reading "+who:"Sensor found",`<div style="margin:12px auto">${SPROUT(110)}</div><div id="fwait" role="status" class="note" style="font-size:18px;min-height:48px">Hold the phone next to the plant…</div>${F.yes?`<button class="btn" data-a="findlater">Continue, read the soil later</button>`:""}${slow}`);
+  if(F.hit)return wrap("Found it!",`<div style="font-size:64px;line-height:1.2">✓</div><div class="note" style="font-size:18px">Sensor ${codeOf(F.hit)}<br>Is this the one in ${who}?</div><button class="btn" data-a="findyes" style="min-height:60px;font-size:20px">Yes</button><button class="btn alt" data-a="findno">No, keep looking</button>`);
+  return wrap("Move the phone to the sensor",`<div class="note" style="font-size:16px">The closer you are, the faster it beeps.</div><div style="width:230px;height:230px;margin:18px auto;border-radius:50%;background:var(--card2);display:grid;place-items:center"><div id="fring" style="width:210px;height:210px;border-radius:50%;background:#93D67B;transform:scale(.35);transition:transform .25s"></div></div><div id="ftext" role="status" style="font-size:22px;font-weight:700;min-height:60px">Listening…</div>`);
 }
 const ANIM={};
 /* ---------- Sharing: QR code, approval, people ---------- */
@@ -1918,7 +2041,7 @@ function render(){
   const keep=document.activeElement&&document.activeElement.dataset&&(document.activeElement.dataset.f||document.activeElement.dataset.s||document.activeElement.dataset.g||document.activeElement.dataset.c==="joinname");
   if(keep&&document.activeElement.tagName==="INPUT"&&document.activeElement.type!=="range") return;
   if(GUEST&&me.status!=="ok"){if(keep)return;app.innerHTML=vJoin();return}
-  const v={home:vHome,detail:vDetail,add:vAdd,added:vAdded,settings:vSettings,chat:vChat,supplies:vSupplies}[S.view]();
+  const v={home:vHome,detail:vDetail,add:vAdd,find:vFind,added:vAdded,settings:vSettings,chat:vChat,supplies:vSupplies}[S.view]();
   app.style.setProperty("--t",-(Date.now()/1000%86400).toFixed(2)+"s");
   const now=Date.now(),since=(k,v)=>{const o=ANIM[k];if(!o||o.v!==v)ANIM[k]={v,at:now};return now-ANIM[k].at},e=since("e",S.view+(S.view==="detail"||S.view==="added"||S.view==="chat"?S.sel:"")),c=since("c",[S.view,S.sel,S.hm,S.hr].join()),g=since("m",S.msg);
   for(const [k,x] of [["--e",e],["--c",c],["--m",g]])app.style.setProperty(k,-x+"ms");
@@ -1933,12 +2056,12 @@ const HOME={view:"home"};
 let nav=(history.state&&history.state.nav)||[HOME],navWait=false,navY={},lastY=0;
 history.scrollRestoration="manual";
 const navKey=n=>[n.view,n.sel||"",n.supP||"",n.look||"",n.cmp?1:0,n.idBig!=null?1:0].join("|");
-const navNow=()=>({view:S.view,sel:["detail","chat","added"].includes(S.view)?S.sel:null,supP:S.view==="supplies"?S.supP:"",look:S.look||null,cmp:S.cmp||null,idBig:S.idBig!=null?S.idBig:null});
+const navNow=()=>({view:S.view,sel:["detail","chat","added"].includes(S.view)?S.sel:null,supP:S.view==="supplies"?S.supP:S.view==="find"?S.fid:"",look:S.look||null,cmp:S.cmp||null,idBig:S.idBig!=null?S.idBig:null});
 function navShow(n){
   try{document.activeElement&&document.activeElement.blur()}catch(e){}
   if(V.on)voiceStop();
   const same=n.view===S.view&&(n.sel==null||n.sel===S.sel); // only a picture was closed: keep what is on the screen behind it
-  S.view=n.view;if(n.sel!=null)S.sel=n.sel;S.supP=n.supP||"";S.look=n.look||null;S.cmp=n.cmp||null;S.idBig=n.idBig!=null&&S.identify?n.idBig:null;
+  S.view=n.view;if(n.sel!=null)S.sel=n.sel;if(n.view==="find")S.fid=n.supP||"";else S.supP=n.supP||"";if(n.view!=="find"&&F.on)findStop();S.look=n.look||null;S.cmp=n.cmp||null;S.idBig=n.idBig!=null&&S.identify?n.idBig:null;
   if(!same){S.identify=null;S.btc=null;S.btmsg=""}
 }
 function navSync(){
@@ -1959,6 +2082,7 @@ addEventListener("popstate",e=>{
   pokeEnd=0;render();scrollTo(0,navY[nav.length-1]||0);
 });
 document.addEventListener("click",()=>{lastY=scrollY},true);
+window.phBack=()=>{if(nav.length>1){history.back();return true}return false}; // the Android app asks here before it closes
 if(nav.length>1)navShow(nav[nav.length-1]);
 
 /* ---------- events ---------- */
@@ -1996,9 +2120,13 @@ document.addEventListener("click",e=>{
     S.btc=Object.assign({},c,{plant:null,code:"",busy:false});btShow("");return}
   else if(a==="demo"){settings.demo=!isDemo();saveSettings();if(!isDemo())connectHA();S.view="home"}
   else if(a==="blink"){if(String(t.dataset.key).startsWith("phone_")){phoneBlink(t.dataset.key);return}blink(t.dataset.key);return}
-  else if(a==="phonescan"){phoneScan();return}
+  else if(a==="phonescan"){phoneScan("",true);return}
+  else if(a==="find"){findStart(id);return}
+  else if(a==="findyes"){F.yes=Date.now();if(APP||F.seen[F.hit].v.moisture!=null){findDone(F.hit);return}}
+  else if(a==="findno"){F.skip.push(F.hit);F.hit=""}
+  else if(a==="findlater"){findDone(F.hit);return}
   else if(a==="check"){const p=S.plants.find(x=>x.id===id);if(p)checkNow(p);return}
-  else if(a==="readnow"){phoneScan(id);return}
+  else if(a==="readnow"){phoneScan(id,!!t.dataset.list);return}
   else if(a==="btno"){S.btc=null;S.btmsg=""}
   else if(a==="limits"){S.limOpen=!S.limOpen}
   else if(a==="histread"){const p=S.plants.find(x=>x.id===id);if(p)histRead(p);return}
@@ -2060,7 +2188,7 @@ document.addEventListener("click",e=>{
     const np={species:(ad.species||"").trim(),key,ctype:ad.ctype||""};np.name=(ad.name||"").trim()||np.species||"New plant";
     const c=careFor(np);
     S.plants.push({id:"p"+Date.now(),name:np.name,species:np.species,key,ctype:np.ctype,room:(ad.room||"").trim(),photo:ad.photo||(pre&&pre.photo)||"",minMoisture:c.minMoisture,maxMoisture:c.maxMoisture,minLux:c.minLux,sensor});
-    const fp=S_bt[sensor],np2=S.plants[S.plants.length-1];if(fp){if(fp.b)np2.bt={b:fp.b,t:fp.t};if(fp.code)np2.code=fp.code}if(S_dev[sensor])devKeep(np2,S_dev[sensor]);
+    const fp=S_bt[sensor],np2=S.plants[S.plants.length-1];if(fp){if(fp.b)np2.bt={b:fp.b,t:fp.t};if(fp.code)np2.code=fp.code}if(S_dev[sensor]){devKeep(np2,S_dev[sensor]);if(S_dev[sensor].mac)np2.mac=S_dev[sensor].mac}
     S.btc=null;savePlants();S.sel=np2.id;S.view="added";S.msg="";S.addSensor=null;S.identify=null}
   render();
 });
