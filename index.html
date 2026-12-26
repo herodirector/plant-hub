@@ -53,7 +53,7 @@ label.f{display:block;font-size:13px;color:var(--dim);margin:14px 4px 6px}
 .chip.bad{background:#3A1A17;color:#FF8A80}.chip.warn{background:#3A3210;color:#FFE066}.chip.ok{background:#12261A;color:#7CE69A}
 .rd{font-size:13px;color:var(--dim);margin-top:6px}
 .hero{height:280px;border-radius:var(--r);margin:8px 0 14px}
-.back{display:inline-flex;align-items:center;gap:4px;color:var(--blue);font-size:17px;padding:12px 4px}
+.back{display:inline-flex;align-items:center;gap:10px;color:var(--txt);font-size:18px;font-weight:700;min-height:52px;padding:0 22px 0 18px;margin:4px 0 8px;border-radius:99px;background:#2F4433;box-shadow:0 4px 16px #0007;position:sticky;top:calc(10px + env(safe-area-inset-top));z-index:30}
 .sect{background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:12px}
 .gauge{margin:12px 0}
 .gauge .h{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}
@@ -678,7 +678,7 @@ function vSupplies(){
     b=`<div class="banner ok" style="margin:0 0 12px"><div><div class="n" style="font-size:17px">No pests? Buy nothing</div><div class="d">Look under the leaves once a week, that is where they start.</div></div></div>`+PESTS.map(x=>box(x.t,x.n,`${x.d} <b>${x.best}</b>`,stuff(x.buy))).join("")
      +box("Before you spray","",`Move the plant away from the others. Test one leaf and wait a day. Spray in the evening, never in full sun. Keep children and pets away until it is dry, and follow the label.`);
   }
-  return `<button class="back" data-a="${one?"open":"home"}" ${one?`data-id="${esc(one.id)}"`:""}>${ico.back} ${one?esc(one.name):"Plants"}</button><div class="top"><h1>Supplies</h1></div>
+  return `<button class="back" data-a="back">${ico.back} Back</button><div class="top"><h1>Supplies</h1></div>
    ${one?`<div class="sub">For ${esc(one.name)}</div>`:n.length?`<div class="supn"><b>Worth buying now</b>${n.map(x=>`<br><button class="lnk" data-a="suptab" data-v="${x.tab}" style="text-align:left;padding:5px 0"><b>${x.n}</b></button> for ${x.d}`).join("")}</div>`:`<div class="supn" style="display:flex;align-items:center;gap:12px">${SPROUT(72,"")}<div><b>Nothing to buy now</b><br>Your plants have what they need.</div></div>`}
    <div class="qc suptabs">${[["soil","Soil"],["food","Fertilizer"],["sensor","Sensors"],["pest","Pests"]].map(([k,t])=>`<button class="${k===tab?"on":""}" data-a="suptab" data-v="${k}">${t}</button>`).join("")}</div>
    ${b}<div class="note">${C?`Prices seen ${C.seen} and may change. These are links to the shops, nothing is bought here.`:"No shop list for your country yet. Look for the same names in a garden shop."}</div>`;
@@ -779,6 +779,7 @@ function statusOf(p){
   const r=readingsOf(p);
   if(r&&r.wait) return {lvl:"none",label:"Waiting for moisture",issues:["Waiting for moisture"],r};
   if(!r||r.moisture==null) return {lvl:"none",label:p.demo||p.sensor?"No data":"No sensor",issues:[],r};
+  if(r.age>8&&p.sensor&&p.sensor.startsWith("phone_")) return {lvl:"none",label:"Check with your phone",issues:["Check with your phone"],r};
   if(r.age>8) return {lvl:"none",label:"No signal",issues:["No signal for "+Math.round(r.age)+" h"],r};
   const issues=[];let lvl="ok";const L=limits(p);
   const so=soilInfo(p);
@@ -849,7 +850,7 @@ function freshen(){
   if(GUEST||isDemo()||!hasAuth()||S.ha==="connecting")return;
   let ok=false;const t=setTimeout(()=>{if(!ok)connectHA()},4000);
   if(!wsCall({type:"get_states"},m=>{ok=true;clearTimeout(t);if(m.success){ingest(m.result);render()}})){clearTimeout(t);connectHA();return}
-  loadAddrs();
+  loadAddrs();autoAdd();
 }
 setInterval(()=>{if(document.visibilityState==="visible"&&S.ha==="online")freshen()},300000);
 /* ---------- Home Assistant live link ---------- */
@@ -869,10 +870,11 @@ function loginHA(){
 }
 async function tokenCall(body){
   const r=await fetch(location.origin+"/auth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(Object.assign({client_id:CID()},body))});
-  if(!r.ok)throw new Error("auth "+r.status);return r.json();
+  if(!r.ok)throw Object.assign(new Error("auth "+r.status),{refused:r.status>=400&&r.status<500&&r.status!==429});return r.json();
 }
 async function finishLogin(){
   const q=new URLSearchParams(location.search),code=q.get("code");
+  if(q.has("gate"))history.replaceState(history.state,"",location.pathname);
   if(!code)return;
   history.replaceState(null,"",location.pathname);
   try{
@@ -886,14 +888,24 @@ async function getToken(){
     if(settings.auth.exp-60000>Date.now())return settings.auth.access;
     try{const j=await tokenCall({grant_type:"refresh_token",refresh_token:settings.auth.refresh});
       settings.auth.access=j.access_token;settings.auth.exp=Date.now()+(j.expires_in||1800)*1000;saveSettings();return settings.auth.access}
-    catch(e){if(!settings.token){settings.auth=null;saveSettings();return null}}
+    catch(e){ // only a clear no from Home Assistant ends the sign-in. No internet or a page in between does not
+      if(!e.refused)throw new Error("no connection");
+      if(!settings.token){settings.auth=null;saveSettings();return null}}
   }
   return settings.token||null;
 }
+// Away from home the address has its own login in front. When that one has run out nothing gets through until the page itself is opened again
+async function gateCheck(){
+  if(GUEST||S.view==="add"||S.view==="chat"||document.visibilityState!=="visible")return;
+  const last=+sessionStorage.getItem("ph.gate")||0;if(Date.now()-last<60000)return;
+  try{const u=location.pathname+"?gate="+Date.now(),r=await fetch(u,{redirect:"manual",cache:"no-store"});
+    if(r.type==="opaqueredirect"){sessionStorage.setItem("ph.gate",Date.now());location.replace(u)}}catch(e){}
+}
+function retryHA(){clearTimeout(wsTimer);wsTimer=setTimeout(connectHA,Math.min(30000,2000*(++retry)));gateCheck()}
 async function connectHA(){
   if(GUEST){if(!isDemo())guestStart();return}
   if(isDemo()||!hasAuth()){S.ha="idle";return}
-  const tok=await getToken();
+  let tok;try{tok=await getToken()}catch(e){S.haErr="";S.ha="offline";render();retryHA();return}
   if(!tok){S.ha="badtoken";render();return}
   S.tok=tok;
   try{ if(ws){ws.onclose=null;ws.close()} }catch(e){}
@@ -903,14 +915,14 @@ async function connectHA(){
   ws.onmessage=ev=>{
     const m=JSON.parse(ev.data);
     if(m.type==="auth_required") ws.send(JSON.stringify({type:"auth",access_token:S.tok}));
-    else if(m.type==="auth_ok"){S.ha="online";retry=0;ws.send(JSON.stringify({id:++wsId,type:"get_states"}));S.statesId=wsId;loadAddrs();listenBt();pullPlants();H.at={};S.shareAt=0;pollShare();wsCall({type:"get_config"},m=>{const c=m.success&&m.result;S.haBlink=!!(c&&(c.components||[]).includes("plant_blink"));if(c&&c.latitude!=null){S.country=c.country||"";LS.set("ph.country",S.country);S.geo={lat:c.latitude,lon:c.longitude};LS.set("ph.geo",S.geo);render()}});ws.send(JSON.stringify({id:++wsId,type:"subscribe_events",event_type:"state_changed"}));render()}
-    else if(m.type==="auth_invalid"){S.ha="badtoken";ws.onclose=null;render()}
+    else if(m.type==="auth_ok"){S.ha="online";retry=0;S.reTok=false;setTimeout(autoAdd,3000);ws.send(JSON.stringify({id:++wsId,type:"get_states"}));S.statesId=wsId;loadAddrs();listenBt();pullPlants();H.at={};S.shareAt=0;pollShare();wsCall({type:"get_config"},m=>{const c=m.success&&m.result;S.haBlink=!!(c&&(c.components||[]).includes("plant_blink"));if(c&&c.latitude!=null){S.country=c.country||"";LS.set("ph.country",S.country);S.geo={lat:c.latitude,lon:c.longitude};LS.set("ph.geo",S.geo);render()}});ws.send(JSON.stringify({id:++wsId,type:"subscribe_events",event_type:"state_changed"}));render()}
+    else if(m.type==="auth_invalid"){ws.onclose=null;if(settings.auth&&!S.reTok){S.reTok=true;settings.auth.exp=0;connectHA()}else{S.ha="badtoken";render()}}
     else if(m.type==="result"&&cbs[m.id]){const f=cbs[m.id];delete cbs[m.id];f(m)}
     else if(m.type==="event"&&m.id===S.advId)hearBt(m.event)
     else if(m.type==="result"&&m.id===S.statesId&&m.success){ingest(m.result);S.statesIn=true;render()}
     else if(m.type==="event"&&m.event&&m.event.data&&m.event.data.new_state){ingest([m.event.data.new_state]);render()}
   };
-  ws.onclose=ev=>{if(S.ha==="badtoken")return;S.haErr="connection closed (code "+(ev&&ev.code)+")";S.ha="offline";render();clearTimeout(wsTimer);wsTimer=setTimeout(connectHA,Math.min(30000,2000*(++retry)))};
+  ws.onclose=ev=>{if(S.ha==="badtoken")return;S.haErr="connection closed (code "+(ev&&ev.code)+")";S.ha="offline";render();retryHA()};
   ws.onerror=()=>{S.haErr="could not open "+url};
 }
 function loadAddrs(){
@@ -946,7 +958,35 @@ function ingest(states){
     if(m[2]==="moisture"&&at.plant_hub_boot&&!S_dev[m[1]])S_bt[m[1]]={b:at.plant_hub_boot,t:at.plant_hub_at,code:at.plant_hub_code||""};
   }
 }
-const freeSensors=()=>Object.keys(S.sensors).filter(k=>S.sensors[k].moisture&&!S.plants.some(p=>p.sensor===k));
+// A phone reading counts as a free sensor for one hour only. Older ones are leftovers, and offering them gave new plants another plant's sensor
+const freeSensors=()=>Object.keys(S.sensors).filter(k=>S.sensors[k].moisture&&!S.plants.some(p=>p.sensor===k||p.was===k)&&(!k.startsWith("phone_")||Date.now()-new Date(S.sensors[k].moisture.updated)<36e5));
+const liveFree=()=>freeSensors().filter(k=>!k.startsWith("phone_")&&(S_addr[k]||GUEST));
+const needSensor=()=>S.plants.filter(p=>!p.sensor||p.sensor.startsWith("phone_"));
+// Home Assistant finds a new plant sensor but waits for someone to press Add in its own settings. Do that here
+const addedFlows=new Set();
+async function autoAdd(){
+  if(GUEST||S.ha!=="online")return;
+  wsCall({type:"config_entries/flow/progress"},async m=>{
+    if(!m.success)return;
+    for(const f of m.result||[]){
+      const c=f.context||{},n=(c.title_placeholders&&c.title_placeholders.name)||"";
+      if(f.handler!=="xiaomi_ble"||c.source!=="bluetooth"||f.step_id!=="bluetooth_confirm"||!/HHCCJCY|plant sensor|flower care/i.test(n)||addedFlows.has(f.flow_id))continue;
+      addedFlows.add(f.flow_id);
+      try{const r=await fetch(haBase()+"/api/config/config_entries/flow/"+f.flow_id,{method:"POST",headers:{"Authorization":"Bearer "+await getToken(),"Content-Type":"application/json"},body:"{}"});
+        if(r.ok)setTimeout(loadAddrs,3000)}catch(e){addedFlows.delete(f.flow_id)}
+    }
+  });
+}
+// Home Assistant hears a sensor no plant uses yet: ask one question, in plants, not in codes
+function foundCard(){
+  if(isDemo()||!canEdit()||!syncReady)return "";
+  const skip=LS.get("ph.skip",[]),k=liveFree().find(x=>!skip.includes(x));if(!k)return "";
+  return `<div class="sect" style="margin:12px 0"><div style="font-weight:700;font-size:20px">New sensor found</div><div class="note" style="margin:2px 0 10px;font-size:15px">Its soil is at ${esc(S.sensors[k].moisture.state)}%. Which plant is it in?</div>${needSensor().map(p=>plantRow(p,"give",k)).join("")}<button class="btn" data-a="givenew" data-key="${esc(k)}">A new plant</button><button class="btn alt" data-a="giveno" data-key="${esc(k)}">Not now</button></div>`;
+}
+function giveSensor(p,k){
+  if(p.sensor&&p.sensor!==k)p.was=p.sensor;
+  p.sensor=k;delete p.bt;p.code=codeOf(S_addr[k]);S.btc=null;S.btmsg="";savePlants();
+}
 const prettySensor=k=>k.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
 
 /* ---------- Which sensor is which plant ---------- */
@@ -980,7 +1020,6 @@ function guessCode(v){
     return {code:codeOf(a),ok}}).filter(Boolean);
   return fit.length===1&&fit[0].ok>=2?fit[0].code:"";
 }
-const codeChips=(cur,id)=>{const f=freeCodes();return f.length?`<div class="qc">${f.map(c=>`<button class="${c===codeOf(cur)?"on":""}" data-a="btpick" data-v="${c}" data-id="${esc(id||"")}">${c}</button>`).join("")}</div>`:""};
 // Once Home Assistant reads a sensor by itself, its plant uses those live readings instead of the last phone reading
 function useHaSensors(){
   if(!syncReady)return;let ch=false;
@@ -999,24 +1038,17 @@ function readAge(p){
   if(p.demo||!p.sensor)return "";const w=partOf(p),s=S.sensors[p.sensor];
   if(w)return `<div class="note" style="margin:2px 0 10px;color:#FFE066">Sensor heard ${minAgo(w.t)}. Its moisture has not come in yet, the last one was ${s&&s.moisture?s.moisture.state+"%, "+agoText(p.sensor):"never read"}. For the number now, stand next to it and tap Read now.</div>`;
   if(!s||!s.moisture)return "";
-  if(p.sensor.startsWith("phone_"))return `<div class="note" style="margin:2px 0 10px;color:#FFE066">Read once with a phone, ${agoText(p.sensor)}. It does not change until you read the sensor again.</div>`;
+  if(p.sensor.startsWith("phone_"))return `<div class="note" style="margin:2px 0 10px;color:#FFE066">Measured with a phone, ${agoText(p.sensor)}. This plant is too far from the house receiver to update by itself. Stand next to it and tap the button below.</div>`;
   const t=Math.max((S.heard[S_addr[p.sensor]]||0)*1000,...Object.values(s).map(v=>+new Date(v.updated)||0)),old=Date.now()-t>2*36e5;
   return `<div class="note" style="margin:2px 0 10px${old?";color:#FFE066":""}">Sensor heard ${minAgo(t)}, moisture last changed ${agoText(p.sensor)}.${old?" It may be out of range or need a battery.":" After watering, allow 10 minutes."}</div>`;
 }
-const sensorLabel=k=>{const c=sensorCode(k);return (c?"Sensor "+c:prettySensor(k))+(k.startsWith("phone_")?" · read by phone "+agoText(k):"")};
 function matchClock(b,t){
   if(!b)return null;
   const near=x=>x&&x.b&&Math.abs(x.b-b)<=90+Math.abs(t-x.t)*5e-4; // allows for the sensor's clock drifting
   const hits=S.plants.filter(p=>near(p.bt)).map(p=>({plant:p,key:p.sensor})).concat(freeSensors().filter(k=>near(S_bt[k])).map(k=>({key:k})));
   return hits.length===1?hits[0]:null;
 }
-const plantRow=(p,act)=>{const c=plantCode(p),t=act?"button":"div";return `<${t} ${act?`data-a="${act}" data-id="${esc(p.id)}"`:""} class="res" style="display:flex;gap:12px;align-items:center">${photoBox(p,"","width:44px;height:44px;border-radius:12px;flex:none;font-size:18px")}<span style="min-width:0;flex:1"><b>${esc(p.name)}</b><small style="font-style:normal">${esc(p.room||"No room")}</small></span><b style="font-variant-numeric:tabular-nums">${c||`<small style="font-style:normal;font-weight:400">no code yet</small>`}</b></${t}>`};
-function sensorKey(){
-  if(!S.plants.length)return "";
-  const miss=S.plants.some(p=>!plantCode(p));
-  return `<div style="font-weight:600;margin-top:10px">Sensors already in use</div><div class="note" style="margin:2px 0 6px">Chrome's list shows a long code when it sees several sensors. Compare its last 4 characters with these.${miss?" For a plant with no code yet, open it to add one.":" Any other code is free."}</div>${[...S.plants].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>plantRow(p)).join("")}`;
-}
-
+const plantRow=(p,act,key)=>{const c=plantCode(p),t=act?"button":"div";return `<${t} ${act?`data-a="${act}" data-id="${esc(p.id)}"${key?` data-key="${esc(key)}"`:""}`:""} class="res" style="display:flex;gap:12px;align-items:center">${photoBox(p,"","width:44px;height:44px;border-radius:12px;flex:none;font-size:18px")}<span style="min-width:0;flex:1"><b>${esc(p.name)}</b><small style="font-style:normal">${esc(p.room||"No room")}</small></span><b style="font-variant-numeric:tabular-nums">${act?"":c}</b></${t}>`};
 /* ---------- photos ---------- */
 function pickPhoto(cb,cam){
   const f=document.getElementById(cam?"cam":"file");f.value="";
@@ -1095,7 +1127,7 @@ function vHome(){
   const chipsRow=roomChips(all);
   if(S.room&&S.room!=="__none"&&!all.some(x=>x.p.room===S.room))S.room="";
   const list=S.room==="__none"?all.filter(x=>!x.p.room):S.room?all.filter(x=>x.p.room===S.room):all;
-  const banner=list.length?scene(list):"";
+  const banner=list.length&&(isDemo()||S.ha!=="badtoken"&&hasAuth())?scene(list):"";
   let body="";
   if(S.room||!roomsInUse().length){body=`<div class="grid">${list.map(({p,s})=>plantCard(p,s)).join("")}</div>`}
   else{
@@ -1104,12 +1136,12 @@ function vHome(){
   }
   const empty=!list.length?`<div class="empty">${SPROUT(120)}<br><b style="color:#fff;font-size:18px">No plants yet</b><br>${S.ha==="online"?(freeSensors().length?"Tap + to add a plant to one of your "+freeSensors().length+" sensors.":"Tap + to add your first plant."):"Tap the gear and sign in with Home Assistant, or switch on Demo mode to look around."}<br><br>${!isDemo()&&!hasAuth()?`<button class="btn" data-a="login" style="max-width:320px;margin:0 auto">Sign in with Home Assistant</button>`:""}</div>`:"";
   return `<div class="top"><h1>Plants</h1><button class="icbtn" data-a="settings" aria-label="Settings">${ico.gear}</button></div>
-   <div class="sub">${statusPill()}</div>${homeTip()}${waitBox()}${chipsRow}${banner}${weatherStrip()}${supCard()}${body}${empty}
+   <div class="sub">${statusPill()}</div>${!isDemo()&&!GUEST&&all.length&&(S.ha==="badtoken"||!hasAuth())?`<div class="sect" style="margin:12px 0"><div style="font-weight:700;font-size:20px">Please sign in</div><div class="note" style="margin:2px 0 0;font-size:15px">Your plants are safe. Sign in to see how they are now.</div><button class="btn" data-a="login">Sign in</button></div>`:""}${homeTip()}${foundCard()}${waitBox()}${chipsRow}${banner}${weatherStrip()}${supCard()}${body}${empty}
    ${isDemo()||!canEdit()?"":`<button class="fab" data-a="add" aria-label="Add plant">${ico.plus}</button>`}`;
 }
 function statusPill(){
   if(isDemo()) return `<span class="pill"><i class="dot warn"></i>Demo data</span>`;
-  const m={online:["ok",GUEST?"Live":"Live from Home Assistant"],connecting:["warn","Connecting…"],offline:["bad","Offline, retrying"+(S.haErr?": "+S.haErr:"")],badtoken:["bad","Token not accepted"],error:["bad","Cannot connect"],idle:["","Not connected"]}[S.ha]||["","…"];
+  const m={online:["ok",GUEST?"Live":"Live from Home Assistant"],connecting:["warn","Connecting…"],offline:["bad","No connection. Trying again…"],badtoken:["bad","Please sign in"],error:["bad","Cannot connect"],idle:["",hasAuth()?"Not connected":"Please sign in"]}[S.ha]||["","…"];
   return `<span class="pill"><i class="dot ${m[0]}"></i>${m[1]}</span>`;
 }
 function gauge(label,val,unit,max,mark,lvl){
@@ -1139,7 +1171,7 @@ function vDetail(){
   const p=plants().find(x=>x.id===S.sel); if(!p){S.view="home";return vHome()}
   const s=statusOf(p),r=s.r||{},L=limits(p);
   const mLvl=r.moisture!=null&&r.moisture<L.minMoisture?"bad":r.moisture!=null&&r.moisture>L.maxMoisture?"warn":"";
-  return `<button class="back" data-a="home">${ico.back} Plants</button>
+  return `<button class="back" data-a="back">${ico.back} Back</button>
    ${photoBox(p,"hero")}
    <div style="padding:0 4px;position:relative"><div style="position:absolute;right:0;top:-74px">${SPROUT(92,moodOf(p,s))}</div><h1 style="padding-right:96px;font-size:30px;margin:0;letter-spacing:-.6px">${esc(p.name)}</h1><div class="sub" style="margin:2px 0 8px;font-style:italic">${esc(p.species||"")}${p.room?" · "+esc(p.room):""}</div>
    <span class="pill"><i class="dot ${s.lvl==="none"?"":s.lvl}"></i>${esc(s.lvl==="ok"?"Happy":s.issues.join(" · ")||s.label)}</span></div>
@@ -1152,15 +1184,16 @@ function vDetail(){
      ${gauge("Fertility",r.conductivity,"µS/cm",1000,null,"")}
      ${gauge("Sensor battery",r.battery,"%",100,15,r.battery!=null&&r.battery<15?"warn":"")}
      <div class="note">The white mark is the level below which the plant gets flagged.</div>
-     ${isDemo()||GUEST||!canEdit()||btProblem()==="nobt"?"":`<button class="btn" data-a="readnow" data-id="${esc(p.id)}">Read now with this phone</button>${S.btmsg?`<div class="note" style="margin-top:8px">${esc(S.btmsg)}</div>`:""}${btCard()}`}
+     ${isDemo()||!canEdit()||btProblem()==="nobt"?"":phoneBox("Read now with this phone",p.id)}
    </div>
    ${histCard(p,r)}`}
    <button class="btn" data-a="chat" data-id="${esc(p.id)}">Ask Sprout about this plant</button>
    ${photoStrip(p)}${careCard(p)}
-   ${canEdit()||isDemo()?`<div class="row"><button class="btn alt" data-a="photo" data-id="${esc(p.id)}">Change photo</button><button class="btn alt" data-a="ident" data-id="${esc(p.id)}">What plant is this?</button></div>
+   ${canEdit()||isDemo()?`<button class="btn alt" data-a="edit">${S.edOpen?"Close":"Change this plant"}</button>`:""}
+   ${S.edOpen&&(canEdit()||isDemo())?`<div class="row"><button class="btn alt" data-a="photo" data-id="${esc(p.id)}">Change photo</button><button class="btn alt" data-a="ident" data-id="${esc(p.id)}">What plant is this?</button></div>
    <div class="row"><button class="btn alt" data-a="photocam" data-id="${esc(p.id)}">Take new photo</button><button class="btn alt" data-a="identcam" data-id="${esc(p.id)}">Scan with camera</button></div>`:""}
    ${identBox("detail")}
-   ${isDemo()||!canEdit()?"":`<div class="sect" style="margin-top:12px"><label class="f" style="margin-top:0">Name</label><input data-f="name" data-id="${esc(p.id)}" value="${esc(p.name)}">
+   ${isDemo()||!canEdit()||!S.edOpen?"":`<div class="sect" style="margin-top:12px"><label class="f" style="margin-top:0">Name</label><input data-f="name" data-id="${esc(p.id)}" value="${esc(p.name)}">
      <label class="f">Species</label><input data-f="species" data-id="${esc(p.id)}" list="names" value="${esc(p.species||"")}">
      <label class="f">Plant type (sets the care advice)</label>${typeSelect(careFor(p).type,`data-f="ctype" data-id="${esc(p.id)}"`)}
      <label class="f">Room</label><input data-f="room" data-id="${esc(p.id)}" value="${esc(p.room||"")}">${roomQuick(p.room,"detail")}
@@ -1170,24 +1203,24 @@ function vDetail(){
      <label class="f">Flag "not enough sun" when the daylight average is below: <b id="vl">${L.minLux}</b> lx</label><input type="range" min="0" max="20000" step="100" value="${L.minLux}" data-f="minLux" data-id="${esc(p.id)}">
      <label class="f">Flag "too much sun" when the daylight average is above: <b id="vx">${L.maxLux||"never"}</b></label><input type="range" min="0" max="60000" step="1000" value="${L.maxLux}" data-f="maxLux" data-id="${esc(p.id)}">`}
      <button class="btn alt" data-a="resetlim" data-id="${esc(p.id)}">Reset limits to this plant type</button>
-     ${!p.sensor?"":`<label class="f">Sensor code (last 4 characters in Chrome's list)</label>${codeOf(S_addr[p.sensor])?`<div><b>${plantCode(p)}</b></div>`:`${codeChips(p.code,p.id)}<input data-f="code" data-id="${esc(p.id)}" placeholder="e.g. E0:19" autocapitalize="characters" autocomplete="off" value="${esc(p.code||"")}">`}<div class="note">Sensor: ${esc(p.sensor)}</div><button class="btn alt" data-a="blink" data-key="${esc(p.sensor)}">${S.blink===p.sensor?"Connecting to sensor…":"Make this sensor blink"}</button>`}
+     ${!p.sensor?"":`<div class="note" style="margin-top:14px">Sensor ${plantCode(p)||"read by phone"}</div><button class="btn alt" data-a="blink" data-key="${esc(p.sensor)}">${S.blink===p.sensor?"Connecting to sensor…":"Make this sensor blink"}</button>`}
      <button class="btn red" data-a="del" data-id="${esc(p.id)}">Remove plant</button></div>`}
    <datalist id="names">${NAMES.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`;
 }
+// One free sensor is taken by itself. With more, the person picks
+const addKey=()=>{const a=S.addSensor||{},fs=freeSensors();return a.sensor!=null&&(!a.sensor||fs.includes(a.sensor))?a.sensor:fs.length===1?fs[0]:""};
 function vAdd(){
   const fs=freeSensors();
   const a=S.addSensor||{};
-  const sel=a.sensor!=null?a.sensor:fs[0]||"";
+  const sel=addKey();
   const tmp={species:a.species,name:a.name,key:a.key,ctype:a.ctype};
   const has=!!(a.species||a.key||a.ctype);
   const c=careFor(tmp);
   const pr=a.key?presetOf(a.key):null;
   const photo=a.photo||(pr&&pr.photo)||"";
-  return `<button class="back" data-a="home">${ico.back} Plants</button><div class="top"><h1>Add plant</h1></div>
+  return `<button class="back" data-a="back">${ico.back} Back</button><div class="top"><h1>Add plant</h1></div>
    <div class="sect">
-   <label class="f" style="margin-top:0">1. Which sensor?</label><select data-g="sensor">${fs.map(k=>`<option value="${esc(k)}" ${k===sel?"selected":""}>${esc(sensorLabel(k))} · moisture ${esc(S.sensors[k].moisture.state)}%</option>`).join("")}<option value="" ${sel?"":"selected"}>No sensor</option>${S.plants.length?`<optgroup label="Already in use">${S.plants.map(p=>`<option disabled>${esc((plantCode(p)?plantCode(p)+" · ":"")+p.name)}</option>`).join("")}</optgroup>`:""}</select>
-   ${!sel?`<div class="note" style="margin-top:4px">${fs.length?"You can add a sensor later.":"No free sensor right now. You can add the plant and give it a sensor later."}</div>`:`<button class="btn alt" data-a="blink" data-key="${esc(sel)}">${S.blink===sel?"Connecting to sensor…":"Make this sensor blink"}</button>
-   <div class="note" style="margin-top:4px">Not sure which sensor this is? Tap it and look for the flashing light.</div>`}
+   <label class="f" style="margin-top:0">1. Sensor</label>${sel?`<div style="font-size:17px"><b style="color:#7CE69A">✓ Connected.</b> Soil at ${esc(S.sensors[sel].moisture.state)}%</div><div class="note" style="margin-top:4px">Not in this plant? <button class="lnk" data-a="nosensor">Use another one</button></div>`:`${fs.length?`<div class="note" style="margin:0 0 4px">Which one is in this plant?</div>${fs.map(k=>`<button class="btn alt" data-a="picks" data-key="${esc(k)}">The one that shows ${esc(S.sensors[k].moisture.state)}% moisture</button>`).join("")}`:`<div class="note" style="margin:0 0 4px">Push the sensor into the soil. No sensor? Skip this, you can add one later.</div>`}${phoneBox("Connect the sensor")}`}
    <label class="f">2. Photo of the plant</label>
    <div class="row" style="align-items:center">${photoBox({name:a.name||a.species||"?",photo},"","width:84px;height:84px;border-radius:18px;flex:none")}<div><button class="btn alt" style="margin-top:0" data-a="addcam">Take photo</button><button class="btn alt" data-a="addphoto">Choose from library</button>${a.photo?`<button class="btn" data-a="addident">Identify this plant</button>`:""}</div></div>
    ${identBox("add")}
@@ -1198,12 +1231,12 @@ function vAdd(){
    </div>
    ${has?`<div class="sect care"><div style="font-weight:700;font-size:18px">What it needs</div><div class="note" style="margin:2px 0 0">${esc(c.label)}${c.known?"":" (not sure of the exact type, using general advice)"}</div><dl style="margin:0"><dt>Water</dt><dd>${esc(c.water)}</dd><dt>Light</dt><dd>${esc(c.light)}</dd><dt>Soil</dt><dd>${esc(c.soil)}</dd><dt>Feeding</dt><dd>${esc(c.feed)}</dd><dt>Watch for</dt><dd>${esc(c.watch)}</dd></dl><div class="note">Alerts will use: needs water below ${c.minMoisture}%, not enough sun below a daylight average of ${c.minLux} lx.</div></div>`:""}
    <datalist id="names">${NAMES.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
-   <button class="btn" data-a="save">Add plant</button>${phoneBox()}`;
+   <button class="btn" data-a="save">Add plant</button>`;
 }
 function vSettings(){
-  if(GUEST)return `<button class="back" data-a="home">${ico.back} Plants</button><div class="top"><h1>Settings</h1></div>
+  if(GUEST)return `<button class="back" data-a="back">${ico.back} Back</button><div class="top"><h1>Settings</h1></div>
   <div class="sect"><div style="font-weight:600;margin-bottom:4px">${esc(me.name||"")}</div>${statusPill()}<div class="note">${canShare()?"You can change the plants and share them.":canEdit()?"You can view and change the plants.":"You can view the plants."}</div></div>${homeTip(true)}${canShare()?shareCard():""}`;
-  return `<button class="back" data-a="home">${ico.back} Plants</button><div class="top"><h1>Settings</h1></div>${isDemo()||S.ha!=="online"?"":shareCard()}
+  return `<button class="back" data-a="back">${ico.back} Back</button><div class="top"><h1>Settings</h1></div>${isDemo()||S.ha!=="online"?"":shareCard()}
   <div class="sect"><div style="font-weight:600;margin-bottom:4px">Home Assistant</div>${statusPill()}
    <button class="btn" data-a="login">${settings.auth?"Sign in again":"Sign in with Home Assistant"}</button>
    <div class="note">Use your normal Home Assistant login. Nothing to copy or paste.</div>
@@ -1351,12 +1384,12 @@ function photoStrip(p){
 function compareView(){
   const c=S.cmp;if(!c||S.look)return "";const l=photosOf(c.key),a=l.find(x=>x.id===c.a),b=l.find(x=>x.id===c.b);if(!a||!b)return "";
   const n=Math.round((dayStart(b.t)-dayStart(a.t))/DAY),side=(x,k,t)=>`<button class="${c.side===k?"on":""}" data-a="cmpside" data-v="${k}"><b>${t}</b><img src="${photoUrl(x)}" alt="${t}, ${photoWhen(x.t)}"><span>${photoDay(x.t)}</span>${x.s?`<em>${esc(x.s)}</em>`:""}</button>`;
-  return `<div class="look" role="dialog" aria-label="Before and after"><button class="back" data-a="uncmp">${ico.back} Back</button><h1 style="font-size:28px;margin:0 4px 2px">Before and after</h1><div class="note" style="margin:0 4px 12px;font-size:14px">${n>0?n+(n===1?" day":" days")+" apart":"Taken on the same day"}</div><div class="cmp">${side(a,"a","Before")}${side(b,"b","After")}</div><div class="note" style="margin:14px 4px 10px">Tap Before or After, then pick a photo for it.</div><div style="padding:0 16px">${thumbs(l,"cmppick",[c[c.side]])}</div></div>`;
+  return `<div class="look" role="dialog" aria-label="Before and after"><button class="back" data-a="back">${ico.back} Back</button><h1 style="font-size:28px;margin:0 4px 2px">Before and after</h1><div class="note" style="margin:0 4px 12px;font-size:14px">${n>0?n+(n===1?" day":" days")+" apart":"Taken on the same day"}</div><div class="cmp">${side(a,"a","Before")}${side(b,"b","After")}</div><div class="note" style="margin:14px 4px 10px">Tap Before or After, then pick a photo for it.</div><div style="padding:0 16px">${thumbs(l,"cmppick",[c[c.side]])}</div></div>`;
 }
 function photoView(){
   const x=S.look&&P.l.find(y=>y.id===S.look);if(!x)return "";
   const l=photosOf(x.key),i=l.indexOf(x),nav=(y,t)=>`<button class="btn alt" data-a="look" data-id="${y?y.id:""}" ${y?"":"disabled style=\"opacity:.35\""}>${t}</button>`;
-  return `<div class="look" role="dialog" aria-label="Photo"><button class="back" data-a="unlook">${ico.back} Back</button><img src="${photoUrl(x)}" alt="Photo sent to Sprout" width="${x.w||""}" height="${x.h||""}"><div class="note" style="font-size:14px">${photoWhen(x.t)}${x.s?" · "+esc(x.s):""}</div>${x.q?`<div class="bub u" style="margin-left:auto;width:fit-content">${esc(x.q)}</div>`:""}${x.a?`<div class="arow" style="margin-top:10px">${SPROUT(30)}<div class="bub a">${esc(x.a)}</div></div>`:""}<div class="row">${nav(l[i-1],"Older")}${nav(l[i+1],"Newer")}</div><button class="btn red" data-a="delphoto" data-id="${x.id}">Delete this photo</button></div>`;
+  return `<div class="look" role="dialog" aria-label="Photo"><button class="back" data-a="back">${ico.back} Back</button><img src="${photoUrl(x)}" alt="Photo sent to Sprout" width="${x.w||""}" height="${x.h||""}"><div class="note" style="font-size:14px">${photoWhen(x.t)}${x.s?" · "+esc(x.s):""}</div>${x.q?`<div class="bub u" style="margin-left:auto;width:fit-content">${esc(x.q)}</div>`:""}${x.a?`<div class="arow" style="margin-top:10px">${SPROUT(30)}<div class="bub a">${esc(x.a)}</div></div>`:""}<div class="row">${nav(l[i-1],"Older")}${nav(l[i+1],"Newer")}</div><button class="btn red" data-a="delphoto" data-id="${x.id}">Delete this photo</button></div>`;
 }
 function chatPhoto(m){
   if(!m.img)return "";const x=m.p&&P.l.find(y=>y.id===m.p);
@@ -1475,7 +1508,7 @@ async function chatSend(spoken){
 function vChat(){
   const p=plants().find(x=>x.id===S.sel),key=p?p.id:"all",msgs=CH.get(key);
   const hint=p?"Ask about "+p.name:"Ask about your plants";
-  return `<button class="back" data-a="${p?"open":"home"}" data-id="${p?esc(p.id):""}">${ico.back} ${p?esc(p.name):"Plants"}</button>
+  return `<button class="back" data-a="back">${ico.back} Back</button>
   <div style="display:flex;align-items:center;gap:10px;margin:0 4px 2px">${SPROUT(76,S.chatBusy?"think":"")}<h1 style="font-size:28px;margin:0;letter-spacing:-.5px">Sprout</h1></div>
   <div class="sub" style="margin-bottom:10px">${p?"I can see this plant's sensor readings and any photo you add.":"I can see the sensor readings of all your plants."}</div>
   <div class="chat">${msgs.length?msgs.map(m=>m.r==="a"?`<div class="arow">${SPROUT(30)}<div class="bub a">${esc(m.t)}</div></div>`:`<div class="bub u">${chatPhoto(m)}${m.img&&m.t==="(photo)"?"":esc(m.t)}</div>`).join(""):`<div class="note" style="margin:8px 4px">Hi, I am Sprout. Try: "Why are the leaves yellow?" or "Is it getting enough light?" You can attach a photo, or tap the microphone and talk to me.</div>`}${S.chatBusy?`<div class="arow">${SPROUT(30,"think")}<div class="bub a typing" aria-label="Thinking"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i></div></div>`:""}</div>
@@ -1499,24 +1532,20 @@ async function postState(ent,state,attrs){
   const r=await fetch(haBase()+"/api/states/"+ent,{method:"POST",headers:{"Authorization":"Bearer "+tok,"Content-Type":"application/json"},body:JSON.stringify({state:String(state),attributes:attrs})});
   if(!r.ok)throw new Error("Home Assistant said HTTP "+r.status);
 }
-function btSay(m){if(!/^Paired/.test(m))closeKey();S.btmsg=m;try{const ae=document.activeElement;if(ae&&ae.blur)ae.blur()}catch(e){}render();flash(m);if(S.view==="add")window.scrollTo(0,document.body.scrollHeight)}
+function btSay(m){if(!/^Paired/.test(m))closeKey();S.btmsg=m;try{const ae=document.activeElement;if(ae&&ae.blur)ae.blur()}catch(e){}render();flash(m);}
 async function btWrite(ch,bytes){const b=new Uint8Array(bytes);try{await ch.writeValueWithResponse(b)}catch(e){await ch.writeValue(b)}}
 async function btBlink(ch){for(let i=0;i<3;i++){if(i)await new Promise(r=>setTimeout(r,1000));await btWrite(ch,[0xFD,0xFF])}}
 function btValid(d){return d.byteLength>=10&&d.getUint8(7)<=100}
 // Chrome draws its sensor list over the top half of the screen and no page can write in it,
 // so the names sit in the free half below it for as long as that list is open.
-async function chooseSensor(keep,want,name){
+async function chooseSensor(want,name){
   closeKey();
   const k=document.createElement("div");k.id="pickkey";
-  const ps=[...S.plants].sort((a,b)=>(plantCode(a)?0:1)-(plantCode(b)?0:1)||a.name.localeCompare(b.name)),fc=freeCodes(),n=ps.length+fc.length,two=n>3;S.pick="";
-  const row=(c,name,cls)=>c?`<button class="k ${cls||""}" data-pick="${c}"><b>${c}</b><span>${esc(name)}</span></button>`:`<div class="k ${cls||""}"><b>no code</b><span>${esc(name)}</span></div>`;
-  k.innerHTML=`<div class="t">${want?"Pick "+want+(name?", "+esc(name):""):"Match the last 4 characters"}</div><div class="g${two?" two":""}${n>10?" many":""}">${fc.map(c=>row(c,"free","free")).join("")}${ps.map(p=>row(plantCode(p),p.name)).join("")}<div class="k free"><b>Any other</b><span>${ps.some(p=>!plantCode(p))?(two?"free or no code":"free, or a plant with no code"):"free"}</span></div></div>`;
-  k.addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(!b)return;S.pick=b.dataset.pick;k.querySelectorAll(".on").forEach(x=>x.classList.remove("on"));b.classList.add("on");k.querySelector(".t").textContent="Reading "+S.pick+", keep the phone close"});
-  if(want)k.querySelectorAll("[data-pick]").forEach(b=>{if(b.dataset.pick===want)b.classList.add("on")});
+  const ps=S.plants.filter(plantCode).sort((a,b)=>a.name.localeCompare(b.name)),two=ps.length>3;
+  const row=p=>`<div class="k${plantCode(p)===want?" on":""}"><b>${plantCode(p)}</b><span>${esc(p.name)}</span></div>`;
+  k.innerHTML=`<div class="t">${want?"Tap the one ending in "+want+", then Pair":"Hold the phone against the sensor. Tap the name with the strongest signal, then Pair"}</div>${ps.length?`<div class="g${two?" two":""}${ps.length>10?" many":""}">${ps.map(row).join("")}</div>`:""}`;
   document.body.appendChild(k);
-  try{const dev=await navigator.bluetooth.requestDevice(BTFILT);
-    if(keep&&k.querySelector("[data-pick]"))k.querySelector(".t").textContent="Connecting. Tap the code you picked";else k.remove();
-    return dev}catch(e){k.remove();throw e}
+  try{return await navigator.bluetooth.requestDevice(BTFILT)}finally{k.remove()}
 }
 const closeKey=()=>{const k=document.getElementById("pickkey");if(k)k.remove()};
 async function phoneScan(want){
@@ -1524,9 +1553,10 @@ async function phoneScan(want){
   const pr=btProblem();
   if(pr){btSay(pr==="secure"?"secure":"This browser cannot use Bluetooth. Use Chrome on an Android phone.");return}
   let dev,step="choosing sensor";
-  try{dev=await chooseSensor(true,goal?plantCode(goal):"",goal?goal.name:"")}
+  const known=goal&&S_dev[goal.sensor]; // picked before since Chrome was opened: no list needed
+  try{dev=known||await chooseSensor(goal?plantCode(goal):"",goal?goal.name:"")}
   catch(e){btSay(/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e));return}
-  btSay("Paired with "+(dev.name||"sensor")+". Connecting, keep the phone next to it...");
+  btSay("Paired. Reading the sensor, keep the phone next to it…");
   try{
     step="connecting";
     const g=await Promise.race([dev.gatt.connect(),new Promise((_,r)=>setTimeout(()=>r(new Error("timed out, move closer and try again")),20000))]);
@@ -1559,14 +1589,19 @@ async function phoneScan(want){
     const v={temperature:d.getInt16(0,true)/10,illuminance:d.getUint32(3,true),moisture:d.getUint8(7),conductivity:d.getUint16(8,true)};
     if(bat!=null)v.battery=bat;
     step="saving to Home Assistant";
-    const b=clock?at-clock:null,c={dev,v,b,t:at,key:"phone_"+hash8(dev.id||dev.name||"x"),code:S.pick||"",goal:goal?goal.id:""};
+    const b=clock?at-clock:null,c={dev,v,b,t:at,key:"phone_"+hash8(dev.id||dev.name||"x"),code:"",goal:goal?goal.id:""};
     const seen=Object.keys(S_dev).find(k=>S_dev[k]===dev||S_dev[k].id===dev.id);
     const own=S.plants.find(p=>p.sensor===(seen||c.key)),free=seen||c.key; // same Chrome session: the device id still counts
     const hit=own?{plant:own}:S.sensors[free]?{key:free}:matchClock(b,at);
     if(hit&&hit.plant)await btLink(c,hit.plant,false);
-    else if(hit&&!goal)await btUse(c,hit.key);
-    else{S.btc=c;if(!btCode()){if(!c.code){c.code=guessCode(v);c.guessed=!!c.code}btShow("")}}
-  }catch(e){try{dev.gatt.disconnect()}catch(_){}btSay("Failed while "+step+": "+(e.message||e))}
+    else{
+      c.code=guessCode(v);
+      if(!goal)await btUse(c,hit?hit.key:c.key);
+      else if(!goal.bt||known){await btLink(c,goal,false);useHaSensors()}
+      else{S.btc=c;btShow("")} // its clock differs from last time: a new battery, or another plant's sensor. Only the person knows
+    }
+  }catch(e){try{dev.gatt.disconnect()}catch(_){}if(known)delete S_dev[goal.sensor];
+    btSay("I could not read the sensor. Hold the phone right next to it and try again. (Problem while "+step+": "+(e.message||e)+")")}
 }
 async function btClock(g){
   const sv=await g.getPrimaryService(btUuid("1206"));
@@ -1606,30 +1641,17 @@ async function btUse(c,key){
   if(key.startsWith("phone_")){if(!c.code&&S_bt[key])c.code=S_bt[key].code;await btSave(key,c)}
   S_bt[key]={b:c.b,t:c.t,code:codeOf(c.code)};S_dev[key]=c.dev;
   S.btc=null;S.addSensor=Object.assign(S.addSensor||{},{sensor:key});S.view="add";
-  btShow("Free sensor, selected. "+btVals(c.v));window.scrollTo(0,0);
+  btShow("Sensor connected. "+btVals(c.v));window.scrollTo(0,0);
 }
 function btTry(f){const c=S.btc;if(!c||c.busy||c.plant)return;c.busy=true;f(c).catch(e=>btSay("Failed while saving to Home Assistant: "+(e.message||e))).finally(()=>{c.busy=false})}
-// A typed code settles it when the app already knows that code
-function btCode(){
-  const c=S.btc,k=c&&codeOf(c.code);if(!k)return false;
-  const p=S.plants.find(x=>plantCode(x)===k);if(p){btTry(c=>btLink(c,p,true));return true}
-  const f=freeSensors().find(x=>sensorCode(x)===k);if(f){btTry(c=>btUse(c,f));return true}
-  return false;
-}
 function btCard(){
   const c=S.btc;if(!c)return "";
   const box=h=>`<div id="btcard" class="msg" style="padding-bottom:14px;margin-top:12px">${h}</div>`;
   if(c.plant){const p=S.plants.find(x=>x.id===c.plant);if(!p)return "";
-    return box(`<b>Already in use by ${esc(p.name)}</b><div class="note" style="margin:2px 0 8px">${btVals(c.v)}${" Saved to this plant."}</div>${plantRow(p,"open")}${plantCode(p)?"":`<label class="f">Which code did you tap? Asked once</label>${codeChips(p.code,p.id)}<input data-f="code" data-id="${esc(p.id)}" placeholder="e.g. E0:19" autocapitalize="characters" autocomplete="off" value="${esc(p.code||"")}">`}<button class="btn" data-a="phonescan">Pick another sensor</button>${c.asked?"":`<button class="btn alt" data-a="btwrong">Not this plant's sensor</button>`}`)}
+    return box(`<b>Already in use by ${esc(p.name)}</b><div class="note" style="margin:2px 0 8px">${btVals(c.v)}${" Saved to this plant."}</div>${plantRow(p,"open")}<button class="btn" data-a="phonescan">Pick another sensor</button>${c.asked?"":`<button class="btn alt" data-a="btwrong">Not this plant's sensor</button>`}`)}
   const gp=c.goal&&S.plants.find(x=>x.id===c.goal);
-  if(gp)return box(`<b>Is this the sensor in ${esc(gp.name)}?</b><div class="note" style="margin:2px 0 0">${btVals(c.v)} Its light just flashed 3 times. I ask once after a battery change.</div><button class="btn" data-a="btlink" data-id="${esc(gp.id)}">Yes, save it to ${esc(gp.name)}</button><button class="btn alt" data-a="btno">No, I picked another one</button>`);
-  const un=S.plants.filter(p=>!p.bt),rest=S.plants.filter(p=>p.bt),rows=l=>l.map(p=>plantRow(p,"btlink")).join("");
-  return box(`<b>${c.code?"Sensor "+codeOf(c.code)+". Is it new?":un.length?"Is this sensor new?":"New sensor"}</b><div class="note" style="margin:2px 0 0">${btVals(c.v)}${c.b?"":" I could not read this sensor's clock, so I cannot recognise it by myself."}</div>
-   ${c.guessed?`<div class="note" style="margin:6px 0 0">I found the code by comparing its readings with what Home Assistant hears.</div>`:""}
-   <label class="f">${freeCodes().length?"Its code: tap it, or type the last 4 characters":"Its code in Chrome's list, last 4 characters (optional)"}</label>${codeChips(c.code)}<input data-c="btcode" placeholder="e.g. E0:19" autocapitalize="characters" autocomplete="off" value="${esc(c.code)}">
-   <button class="btn" data-a="btnew">It is new, use it for this plant</button>
-   ${un.length?`<div class="note" style="margin:12px 0 6px">Or tap the plant it is already in.${c.b?" I will recognise it next time.":""}</div>${rows(un)}`:""}
-   ${rest.length?`<details style="margin-top:10px"><summary class="note" style="cursor:pointer">Changed its battery? Tap its plant</summary>${rows(rest)}</details>`:""}`);
+  if(gp)return box(`<b>Is this the sensor in ${esc(gp.name)}?</b><div class="note" style="margin:2px 0 0">${btVals(c.v)} Its light just flashed 3 times. I ask because its battery is new, or it is another plant's sensor.</div><button class="btn" data-a="btlink" data-id="${esc(gp.id)}">Yes</button><button class="btn alt" data-a="btno">No, try again</button>`);
+  return box(`<b>Which plant is this sensor in?</b><div class="note" style="margin:2px 0 8px">${btVals(c.v)}</div>${S.plants.map(p=>plantRow(p,"btlink")).join("")}<button class="btn" data-a="btnew">A new plant</button>`);
 }
 /* ---------- History stored in the sensor (one record per hour) ---------- */
 async function histRead(p){
@@ -1681,7 +1703,7 @@ function statImport(meta,stats){
 async function phoneBlink(key){
   const pr=btProblem();if(pr){flash(pr==="secure"?"Open Plant Hub at its https address to use Bluetooth.":"This browser cannot use Bluetooth. Use Chrome on an Android phone.");return}
   const p=S.plants.find(x=>x.sensor===key);let dev;
-  try{dev=S_dev[key]||await chooseSensor(false,p?plantCode(p):sensorCode(key),p?p.name:"")}catch(e){flash(/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e));return}
+  try{dev=S_dev[key]||await chooseSensor(p?plantCode(p):sensorCode(key),p?p.name:"")}catch(e){flash(/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e));return}
   flash("Connecting. Watch the light on the sensor.");
   try{
     const g=await Promise.race([dev.gatt.connect(),new Promise((_,r)=>setTimeout(()=>r(new Error("no answer, move closer and try again")),20000))]);
@@ -1690,14 +1712,12 @@ async function phoneBlink(key){
     try{g.disconnect()}catch(e){}flash("The sensor light should have flashed 3 times.")}
   catch(e){try{dev.gatt.disconnect()}catch(_){}delete S_dev[key];flash("Blink failed: "+(e.message||e))}
 }
-function phoneBox(){
-  if(GUEST)return "";
-  const pr=btProblem();let m=S.btmsg||"";
-  const sec=`<div class="note" style="color:#FFE066">Chrome blocks Bluetooth on plain http pages. One time only: in Chrome on this phone open <b>chrome://flags/#unsafely-treat-insecure-origin-as-secure</b>, type <b>${esc(location.origin)}</b> in the box, set it to <b>Enabled</b>, tap <b>Relaunch</b>, then open Plant Hub again.</div>`;
-  return `<div class="sect" style="margin-top:12px"><div style="font-weight:700;font-size:18px">Read a sensor with this phone</div>
-   <div class="note" style="margin:2px 0 8px">Use your phone's Bluetooth when no board or Hero Mini is near the sensor. Android Chrome only. It reads once, each time you tap.</div>
-   ${(pr==="secure"||m==="secure")?sec:""}${pr==="nobt"?`<div class="note">This browser has no Bluetooth. Open Plant Hub in Chrome on Android.</div>`:""}
-   ${S.btc?"":sensorKey()}${S.btc?"":`<button class="btn" data-a="phonescan">Find sensor with this phone</button>`}${btCard()}${m&&m!=="secure"?`<div class="note" style="margin-top:8px">${esc(m)}</div>`:""}</div>`;
+function phoneBox(label,id){
+  if(GUEST||isDemo())return "";
+  const pr=btProblem(),m=S.btmsg||"";
+  if(pr==="secure")return `<div class="note" style="color:#FFE066">Open Plant Hub at its https address to read a sensor with this phone.</div>`;
+  if(pr)return `<div class="note">To connect a sensor by hand, open Plant Hub in Chrome on an Android phone and stand next to the plant.</div>`;
+  return `${S.btc?"":`<button class="btn" data-a="${id?"readnow":"phonescan"}" data-id="${esc(id||"")}">${label}</button><div class="note" style="margin-top:6px">Stand next to the plant first.</div>`}${btCard()}${m?`<div class="note" style="margin-top:8px">${esc(m)}</div>`:""}`;
 }
 const ANIM={};
 /* ---------- Sharing: QR code, approval, people ---------- */
@@ -1846,8 +1866,8 @@ function vJoin(){
   return box(`<div style="font-weight:700;font-size:20px;margin-top:12px">Scan a QR code to join</div><div class="note">Ask someone who uses Plant Hub to open Settings and tap Share with a QR code. If you put Plant Hub on your Home Screen, open it from that icon.</div>${err}`);
 }
 function sensorPick(p){
-  const fs=freeSensors();
-  return `<div class="sect" style="margin-top:14px"><div style="font-weight:700;font-size:18px">No sensor on this plant</div><div class="note" style="margin:2px 0 0">${fs.length&&canEdit()?"Put a free sensor in its soil and pick it here.":"Readings appear here once it has one."}</div>${fs.length&&canEdit()?`<label class="f">Sensor</label><select data-f="sensor" data-id="${esc(p.id)}"><option value="">Pick a sensor</option>${fs.map(k=>`<option value="${esc(k)}">${esc(sensorLabel(k))}</option>`).join("")}</select>`:""}</div>`;
+  const l=canEdit()?liveFree():[];
+  return `<div class="sect" style="margin-top:14px"><div style="font-weight:700;font-size:18px">No sensor yet</div><div class="note" style="margin:2px 0 8px">${l.length?"Is one of these in this plant?":"Push a sensor into the soil of this plant."}</div>${l.map(k=>`<button class="btn alt" data-a="give" data-id="${esc(p.id)}" data-key="${esc(k)}">Use the sensor that shows ${esc(S.sensors[k].moisture.state)}% moisture</button>`).join("")}${canEdit()?phoneBox("Connect the sensor",p.id):""}</div>`;
 }
 function render(){
   if(Date.now()<pokeEnd)return;
@@ -1862,8 +1882,40 @@ function render(){
   for(const [k,x] of [["--e",e],["--c",c],["--m",g]])app.style.setProperty(k,-x+"ms");
   app.className=(e<1300?"enter ":"")+(c<1300?"draw":"");
   app.innerHTML=v+compareView()+photoView()+(S.msg?`<div class="msg toast">${esc(S.msg)}</div>`:"");
+  navSync();
   if(e<1300)app.querySelectorAll(".scene,.hero,.card,.sect,.todo").forEach((x,i)=>x.style.setProperty("--i",Math.min(i,9)));
 }
+
+/* ---------- Back: every screen is a step in the browser's history, so the phone's own back swipe works too ---------- */
+const HOME={view:"home"};
+let nav=(history.state&&history.state.nav)||[HOME],navWait=false,navY={},lastY=0;
+history.scrollRestoration="manual";
+const navKey=n=>[n.view,n.sel||"",n.supP||"",n.look||"",n.cmp?1:0].join("|");
+const navNow=()=>({view:S.view,sel:S.view==="detail"||S.view==="chat"?S.sel:null,supP:S.view==="supplies"?S.supP:"",look:S.look||null,cmp:S.cmp||null});
+function navShow(n){
+  try{document.activeElement&&document.activeElement.blur()}catch(e){}
+  if(V.on)voiceStop();
+  S.view=n.view;if(n.sel!==undefined)S.sel=n.sel;S.supP=n.supP||"";S.look=n.look||null;S.cmp=n.cmp||null;
+  S.identify=null;S.btc=null;S.btmsg="";
+}
+function navSync(){
+  if(navWait)return;
+  const cur=navNow(),k=navKey(cur),top=nav.length-1;
+  if(k===navKey(nav[top]))return;
+  const at=k===navKey(HOME)?0:nav.findIndex(n=>navKey(n)===k);
+  if(at>=0&&at<top){navWait=true;history.go(at-top);return}
+  if(cur.look&&nav[top].look){nav=nav.slice(0,-1).concat(cur);history.replaceState({nav},"");return} // older and newer photo
+  navY[top]=lastY;nav=nav.concat(cur);history.pushState({nav},"");
+  if(!cur.look&&!cur.cmp)scrollTo(0,0);
+}
+addEventListener("popstate",e=>{
+  nav=(e.state&&e.state.nav)||[HOME];
+  if(navWait){navWait=false;if(navKey(navNow())!==navKey(nav[nav.length-1]))navSync()}
+  else navShow(nav[nav.length-1]);
+  pokeEnd=0;render();scrollTo(0,navY[nav.length-1]||0);
+});
+document.addEventListener("click",()=>{lastY=scrollY},true);
+if(nav.length>1)navShow(nav[nav.length-1]);
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
@@ -1871,7 +1923,8 @@ document.addEventListener("click",e=>{
   pokeEnd=0;
   const t=e.target.closest("[data-a]");if(!t)return;const a=t.dataset.a,id=t.dataset.id;
   if(V.on&&(a==="open"||a==="home"))voiceStop();
-  if(a==="open"){S.sel=id;S.view="detail";S.identify=null;S.btc=null;S.btmsg="";S.limOpen=false;S.hsel=null;scrollTo(0,0)}
+  if(a==="back"){if(nav.length>1)history.back();else{S.view="home";S.look=S.cmp=null;render()}return}
+  if(a==="open"){S.sel=id;S.view="detail";S.identify=null;S.btc=null;S.btmsg="";S.limOpen=false;S.edOpen=false;S.hsel=null;scrollTo(0,0)}
   else if(a==="home"){S.view="home";S.identify=null}
   else if(a==="supplies"){S.view="supplies";S.supP=id||"";S.sup="soil";scrollTo(0,0)}
   else if(a==="suptab")S.sup=t.dataset.v;
@@ -1886,12 +1939,17 @@ document.addEventListener("click",e=>{
   else if(a==="decide"){share({do:"decide",dev:t.dataset.dev,role:t.dataset.v});return}
   else if(a==="unshare"){if(confirm("Remove this phone? It loses access right away."))share({do:"remove",dev:t.dataset.dev});return}
   else if(a==="add"){S.addSensor=null;S.btc=null;S.btmsg="";S.view="add"}
-  else if(a==="btpick"){const p=id&&S.plants.find(x=>x.id===id),v=t.dataset.v;if(p){p.code=v;savePlants();useHaSensors()}else if(S.btc){S.btc.code=v;S.btc.guessed=false;if(btCode())return}}
-  else if(a==="btnew"){if(!btCode())btTry(c=>btUse(c,c.key));return}
+  else if(a==="give"){const p=S.plants.find(x=>x.id===id),k=t.dataset.key;if(p&&liveFree().includes(k)){giveSensor(p,k);flash(p.name+" now updates by itself.")}}
+  else if(a==="givenew"){S.addSensor={sensor:t.dataset.key};S.btc=null;S.btmsg="";S.view="add"}
+  else if(a==="giveno"){LS.set("ph.skip",LS.get("ph.skip",[]).concat(t.dataset.key));S.btc=null}
+  else if(a==="picks"){S.addSensor=Object.assign(S.addSensor||{},{sensor:t.dataset.key})}
+  else if(a==="nosensor"){S.addSensor=Object.assign(S.addSensor||{},{sensor:""})}
+  else if(a==="edit"){S.edOpen=!S.edOpen}
+  else if(a==="btnew"){btTry(c=>btUse(c,c.key));return}
   else if(a==="btlink"){const p=S.plants.find(x=>x.id===id);if(p)btTry(c=>btLink(c,p,true));return}
   else if(a==="btwrong"){const c=S.btc,p=S.plants.find(x=>x.id===c.plant);if(p){delete p.bt;delete S_dev[p.sensor];savePlants()}
     if(p&&p.sensor===c.key)c.key="phone_"+hash8(c.key+c.t);
-    S.btc=Object.assign({},c,{plant:null,code:"",busy:false});btShow("Tell me which plant it is in, or that it is new.");return}
+    S.btc=Object.assign({},c,{plant:null,code:"",busy:false});btShow("");return}
   else if(a==="demo"){settings.demo=!isDemo();saveSettings();if(!isDemo())connectHA();S.view="home"}
   else if(a==="blink"){if(String(t.dataset.key).startsWith("phone_")){phoneBlink(t.dataset.key);return}blink(t.dataset.key);return}
   else if(a==="phonescan"){phoneScan();return}
@@ -1948,8 +2006,8 @@ document.addEventListener("click",e=>{
     else if(x){const p=S.plants.find(q=>q.id===S.sel);if(p){p.species=x.species||x.name;delete p.ctype;delete p.key;if(/^(Plant|New plant|Other)/.test(p.name))p.name=x.name||p.name;const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;delete p.maxLux;savePlants();S.identify=null;flash("Care advice and limits updated for "+c.label)}}}
   else if(a==="del"){if(confirm("Remove this plant from the app? The sensor stays in Home Assistant.")){S.plants=S.plants.filter(p=>p.id!==id);savePlants();photosOf(id).forEach(x=>photoDrop(x.id));S.view="home"}}
   else if(a==="save"){
-    const ad=S.addSensor||{},fs=freeSensors(),sensor=ad.sensor!=null?ad.sensor:fs[0]||"";
-    if(S.btc&&!S.btc.plant){btShow("First tell me if this sensor is new.");return}
+    const ad=S.addSensor||{},sensor=addKey();
+    if(!(ad.name||"").trim()&&!(ad.species||"").trim()&&!ad.photo){flash("Give the plant a name or a photo first.");return}
     if(sensor&&S.plants.some(p=>p.sensor===sensor)){flash("Pick a free sensor first.");return}
     const pre=PRESETS.find(x=>x.name.toLowerCase()===(ad.species||"").trim().toLowerCase());
     const key=pre?pre.key:"";
@@ -1973,13 +2031,11 @@ document.addEventListener("input",e=>{
   else if(t.dataset.m==="time"){if(S.mn&&t.value)S.mn.time=t.value}
   else if(t.dataset.c==="draft"){S.draft=t.value}
   else if(t.dataset.c==="joinname"){S.joinName=t.value}
-  else if(t.dataset.c==="btcode"){if(S.btc){S.btc.code=t.value;S.btc.guessed=false}}
   else if(t.dataset.s){settings[t.dataset.s]=t.value.trim();saveSettings()}
   else if(t.dataset.g==="name"||t.dataset.g==="room"||t.dataset.g==="species"){S.addSensor=Object.assign(S.addSensor||{},{[t.dataset.g]:t.value})}
 });
 document.addEventListener("change",e=>{
   const t=e.target;
-  if(t.dataset.c==="btcode"){btCode();return}
   if(t.dataset.v==="name"){settings.voiceName=t.value;saveSettings();voiceTry();return}
   if(t.dataset.f==="sensor"){const p=S.plants.find(x=>x.id===t.dataset.id);if(p&&t.value){p.sensor=t.value;const b=S_bt[t.value];if(b&&b.b)p.bt={b:b.b,t:b.t};savePlants();render()}return}
   if(t.dataset.g==="sensor"||t.dataset.g==="ctype"||t.dataset.g==="species"){S.addSensor=Object.assign(S.addSensor||{},{[t.dataset.g]:t.value});if(t.dataset.g==="species")delete S.addSensor.ctype;render()}
