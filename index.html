@@ -1562,14 +1562,11 @@ function btSay(m){if(!/^Paired/.test(m))closeKey();S.btmsg=m;try{const ae=docume
 async function btWrite(ch,bytes){const b=new Uint8Array(bytes);try{await ch.writeValueWithResponse(b)}catch(e){await ch.writeValue(b)}}
 async function btBlink(ch){for(let i=0;i<3;i++){if(i)await new Promise(r=>setTimeout(r,1000));await btWrite(ch,[0xFD,0xFF])}}
 function btValid(d){return d.byteLength>=10&&d.getUint8(7)<=100}
-// Chrome draws its sensor list over the top half of the screen and no page can write in it,
-// so the names sit in the free half below it for as long as that list is open.
+// Chrome draws its sensor list over the top half of the screen and no page can change it, so one short instruction sits below it
 async function chooseSensor(want,name){
   closeKey();
   const k=document.createElement("div");k.id="pickkey";
-  const ps=name?[]:S.plants.filter(plantCode).sort((a,b)=>a.name.localeCompare(b.name)),two=ps.length>3;
-  const row=p=>`<div class="k${plantCode(p)===want?" on":""}"><b>${plantCode(p)}</b><span>${esc(p.name)}</span></div>`;
-  k.innerHTML=`<div class="t">${want?"Tap the one ending in "+want+", then Pair":(name?"Finding the sensor of "+esc(name)+". ":"")+"Hold the phone against the sensor, tap the name with the strongest signal, then Pair"}</div>${ps.length?`<div class="g${two?" two":""}${ps.length>10?" many":""}">${ps.map(row).join("")}</div>`:""}`;
+  k.innerHTML=`<div class="t">${want?"Tap the one ending in "+want+", then Pair":(name?"Finding the sensor of "+esc(name)+". ":"")+"Hold the phone against the sensor, tap the name with the strongest signal, then Pair"}</div>`;
   document.body.appendChild(k);
   try{return await navigator.bluetooth.requestDevice(BTFILT)}finally{k.remove()}
 }
