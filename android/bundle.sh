@@ -7,8 +7,8 @@ set -e
 cd "$(dirname "$0")"; O=${OUT:-/tmp/planthub-bundle}; rm -rf "$O"; mkdir -p "$O/classes" "$O/base/manifest" "$O/base/dex"
 A="$TOOLS/Linux/aapt2"
 "$A" compile --dir res -o "$O/res.zip"
-"$A" link --proto-format -o "$O/p.apk" -I "$FRAMEWORK" --manifest AndroidManifest.xml --auto-add-overlay "$O/res.zip"
-javac -nowarn --release 8 -classpath "$FRAMEWORK" -d "$O/classes" src/shop/designhero/planthub/*.java
+"$A" link --java "$O/gen" --proto-format -o "$O/p.apk" -I "$FRAMEWORK" --manifest AndroidManifest.xml --auto-add-overlay "$O/res.zip"
+javac -nowarn --release 8 -classpath "$FRAMEWORK" -d "$O/classes" src/shop/designhero/planthub/*.java "$O"/gen/shop/designhero/planthub/R.java
 java -cp "$TOOLS/r8.jar" com.android.tools.r8.D8 --release --min-api 26 --lib "$FRAMEWORK" --lib "$(dirname "$(dirname "$(readlink -f "$(which javac)")")")" --output "$O/base/dex" $(find "$O/classes" -name '*.class')
 (cd "$O/base" && unzip -q ../p.apk && mv AndroidManifest.xml manifest/ && zip -q -r ../base.zip .)
 java -jar "$TOOLS/bundletool.jar" build-bundle --modules="$O/base.zip" --output="$O/plant-hub.aab"

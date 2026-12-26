@@ -1,0 +1,30 @@
+# Plant Hub for customers, on Cloudflare's free plan. See README.md in this folder.
+name = "plant-hub-cloud"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/g/*", "/auth/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "plant-hub-cloud"
+database_id = "SET-AFTER-CREATE"
+
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "plant-hub-photos"
+
+[triggers]
+crons = ["17 3 * * *"]
+
+[vars]
+IDENTIFY_URL = "https://windmill.designhero.tv/api/r/planthub-identify"
+DOCTOR_URL = "https://windmill.designhero.tv/api/r/planthub-doctor"
+HOME_URL = "https://plants.designhero.shop/local/plant-hub/index.html"
+AI_MODEL = "google/gemini-3.1-flash-lite" # Sprout, once the secret AI_KEY is set (an OpenRouter key with its own money limit). Without it Sprout uses DOCTOR_URL
+APP_ID = "shop.designhero.planthub"
+# Secrets, set with "wrangler secret put": GOOGLE_ID, GOOGLE_SECRET, SIGN_KEY, PLAY_ACCOUNT (the service account file for Google Play, as one line), and HOME_EMAILS (who sees the link to the house)

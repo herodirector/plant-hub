@@ -23,8 +23,9 @@ import android.widget.FrameLayout;
 
 /** Shows the Plant Hub page and gives it what a browser does not: live Bluetooth signals, sensors by number, and speech. */
 public class MainActivity extends Activity {
-  static final String HOST = "plants.designhero.shop";
-  static final String START = "https://" + HOST + "/local/plant-hub/index.html";
+  static final String HOST = "planthub.designhero.shop"; // everyone, with a Google sign-in
+  static final String HOUSE = "plants.designhero.shop"; // the household, with Home Assistant. Opened from inside the page
+  static final String START = "https://" + HOST + "/";
   static final int PHOTO = 1;
   WebView web;
   Bridge bridge;
@@ -57,7 +58,7 @@ public class MainActivity extends Activity {
     s.setTextZoom(100);
     bridge = new Bridge(this);
     web.addJavascriptInterface(new Object() {
-      @JavascriptInterface public int version() { return 1; }
+      @JavascriptInterface public int version() { return 2; } // 2: reminders and sign-in through the browser. 3 will be: buying a plan
       @JavascriptInterface public void call(final String id, final String cmd, final String args) {
         if (!trusted) return;
         runOnUiThread(new Runnable() { public void run() { if (trusted) bridge.call(id, cmd, args); } });
@@ -80,7 +81,7 @@ public class MainActivity extends Activity {
       }
       @Override public void onPageCommitVisible(WebView v, String url) {
         Uri u = Uri.parse(url);
-        trusted = !failed && "https".equals(u.getScheme()) && HOST.equals(u.getHost());
+        trusted = !failed && "https".equals(u.getScheme()) && (HOST.equals(u.getHost()) || HOUSE.equals(u.getHost()));
       }
       @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
         if (!r.isForMainFrame()) return;
@@ -105,12 +106,26 @@ public class MainActivity extends Activity {
         return true;
       }
     });
-    web.loadUrl(START);
+    String back = signedIn(getIntent());
+    web.loadUrl(b == null && back != null ? back : START);
+  }
+
+  // Google only signs people in inside a real browser. That browser comes back here with a one-time code, planthub://signin?s=...
+  static String signedIn(Intent i) {
+    Uri u = i == null ? null : i.getData();
+    if (u == null || !"planthub".equals(u.getScheme()) || !"signin".equals(u.getHost())) return null;
+    String s = u.getQueryParameter("s");
+    return s != null && s.matches("[A-Za-z0-9_.-]{1,2100}") ? START + "?s=" + s : null;
+  }
+  @Override protected void onNewIntent(Intent i) {
+    super.onNewIntent(i);
+    String back = signedIn(i);
+    if (back != null) { failed = false; web.loadUrl(back); }
   }
 
   static boolean inside(Uri u) {
     String h = u.getHost();
-    return "https".equals(u.getScheme()) && h != null && (h.equals(HOST) || h.endsWith(".cloudflareaccess.com") || h.equals("dash.cloudflare.com"));
+    return "https".equals(u.getScheme()) && h != null && (h.equals(HOST) || h.equals(HOUSE) || h.endsWith(".cloudflareaccess.com") || h.equals("dash.cloudflare.com"));
   }
 
   @Override protected void onActivityResult(int req, int res, Intent data) {

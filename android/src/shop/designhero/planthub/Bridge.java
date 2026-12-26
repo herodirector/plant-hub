@@ -70,13 +70,16 @@ class Bridge {
   void call(String id, String cmd, String args) {
     try {
       JSONObject a = new JSONObject(args);
-      if (cmd.equals("scan") || cmd.equals("connect")) { if (bluetoothOk(id, cmd, args)) { if (cmd.equals("scan")) scan(id); else connect(id, a.getString("mac"), 0); } }
+      if (cmd.equals("scan") && a.optBoolean("quiet") && !mayScan()) bad(id, "not now"); // listening by itself must never bring up a question
+      else if (cmd.equals("scan") || cmd.equals("connect")) { if (bluetoothOk(id, cmd, args)) { if (cmd.equals("scan")) scan(id); else connect(id, a.getString("mac"), 0); } }
       else if (cmd.equals("scanstop")) { scanStop(); ok(id, ""); }
       else if (cmd.equals("disconnect")) { drop(); ok(id, ""); }
       else if (cmd.equals("read") || cmd.equals("write")) use(id, a, cmd.equals("write"));
       else if (cmd.equals("say")) say(id, a);
       else if (cmd.equals("hush")) { if (tts != null) tts.stop(); ok(id, ""); }
       else if (cmd.equals("listen")) { if (granted(id, cmd, args, Manifest.permission.RECORD_AUDIO)) listen(id, a.optString("lang", "en-US")); }
+      else if (cmd.equals("mayremind")) { if (Build.VERSION.SDK_INT < 33 || granted(id, cmd, args, Manifest.permission.POST_NOTIFICATIONS)) ok(id, ""); }
+      else if (cmd.equals("remind")) { Reminder.keep(act, a.getJSONArray("list")); ok(id, ""); }
       else if (cmd.equals("listenstop")) { deaf(); ok(id, ""); }
       else bad(id, "unknown command");
     } catch (SecurityException e) { bad(id, "Allow Nearby devices for Plant Hub in the phone settings."); }
@@ -102,6 +105,14 @@ class Bridge {
     else bad(w[0], w[1].equals("listen") ? "not-allowed" : "Plant Hub needs your permission to find sensors. Allow it in the phone settings, under Apps, Plant Hub, Permissions.");
   }
   BluetoothAdapter adapter() { return ((BluetoothManager) act.getSystemService(Context.BLUETOOTH_SERVICE)).getAdapter(); }
+  boolean mayScan() {
+    BluetoothAdapter a = adapter();
+    if (Build.VERSION.SDK_INT >= 31) {
+      if (act.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED || act.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return false;
+    } else if (act.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+        || Build.VERSION.SDK_INT >= 28 && !((LocationManager) act.getSystemService(Context.LOCATION_SERVICE)).isLocationEnabled()) return false;
+    return a != null && a.isEnabled() && scanner == null && gatt == null;
+  }
   boolean bluetoothOk(String id, String cmd, String args) {
     boolean go = Build.VERSION.SDK_INT >= 31 ? granted(id, cmd, args, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
         : granted(id, cmd, args, Manifest.permission.ACCESS_FINE_LOCATION);
