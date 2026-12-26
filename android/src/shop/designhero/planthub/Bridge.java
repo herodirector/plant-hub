@@ -51,6 +51,7 @@ class Bridge {
   TextToSpeech tts;
   boolean ttsReady;
   SpeechRecognizer ear;
+  final Billing billing = new Billing(this);
 
   Bridge(MainActivity a) { act = a; }
 
@@ -80,6 +81,9 @@ class Bridge {
       else if (cmd.equals("listen")) { if (granted(id, cmd, args, Manifest.permission.RECORD_AUDIO)) listen(id, a.optString("lang", "en-US")); }
       else if (cmd.equals("mayremind")) { if (Build.VERSION.SDK_INT < 33 || granted(id, cmd, args, Manifest.permission.POST_NOTIFICATIONS)) ok(id, ""); }
       else if (cmd.equals("remind")) { Reminder.keep(act, a.getJSONArray("list")); ok(id, ""); }
+      else if (cmd.equals("prices")) billing.prices(id);
+      else if (cmd.equals("buy")) billing.buy(id, a.getString("plan"), a.getString("account"));
+      else if (cmd.equals("owned")) billing.owned(id, a.getString("account"));
       else if (cmd.equals("listenstop")) { deaf(); ok(id, ""); }
       else bad(id, "unknown command");
     } catch (SecurityException e) { bad(id, "Allow Nearby devices for Plant Hub in the phone settings."); }
@@ -257,7 +261,7 @@ class Bridge {
   void deaf() { if (ear != null) { ear.destroy(); ear = null; } }
 
   void stopAll() { scanStop(); drop(); deaf(); if (tts != null) tts.stop(); }
-  void close() { stopAll(); if (tts != null) tts.shutdown(); tts = null; }
+  void close() { stopAll(); billing.close(); if (tts != null) tts.shutdown(); tts = null; }
 
   static String hex(byte[] b) { StringBuilder s = new StringBuilder(); for (byte x : b) s.append(String.format("%02x", x & 255)); return s.toString(); }
   static byte[] bytes(String h) { byte[] b = new byte[h.length() / 2]; for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(h.substring(2 * i, 2 * i + 2), 16); return b; }

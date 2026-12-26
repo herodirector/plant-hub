@@ -1349,7 +1349,7 @@ const canBuy=()=>!!APP&&APP.version&&APP.version()>=3;
 async function askPrices(){if(!canBuy()||S.price)return;try{S.price=JSON.parse(await appDo("prices"));render()}catch(e){}}
 function vPlans(){
   const row=l=>l.map(x=>`<div style="display:flex;gap:10px;margin-top:8px;font-size:17px"><span style="color:#7CE69A">✓</span><span>${x}</span></div>`).join("");
-  const box=(k,n,l)=>{const mine=me.level===k;return `<div class="sect" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><b style="font-size:24px">${n}</b><span style="font-size:19px;font-weight:700">${esc(price(k))}<small style="font-weight:400"> a year</small></span></div>${row(l)}${mine?`<div class="note" style="font-size:16px">This is your plan.</div>`:me.of?"":canBuy()?`<button class="btn" data-a="buy" data-v="${k}" style="min-height:58px;font-size:19px">${S.buying===k?"Opening Google Play…":"Choose "+n}</button><div class="note">${esc(price(k))} is charged today and every year, until you cancel. Cancel any time at Google Play.</div>`:""}</div>`};
+  const box=(k,n,l)=>{const mine=me.level===k;return `<div class="sect" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><b style="font-size:24px">${n}</b><span style="font-size:19px;font-weight:700">${esc(price(k))}<small style="font-weight:400"> a year</small></span></div>${row(l)}${mine?`<div class="note" style="font-size:16px">This is your plan.</div>`:me.of?"":k==="plus"&&me.level==="pro"?`<div class="note" style="font-size:16px">To go from Pro to Plus, cancel Pro at Google Play. When it ends, choose Plus here.</div>`:canBuy()?`<button class="btn" data-a="buy" data-v="${k}" style="min-height:58px;font-size:19px">${S.buying===k?"Opening Google Play…":"Choose "+n}</button><div class="note">${me.level==="plus"?`Today you only pay the difference for the rest of your Plus year. Then ${esc(price(k))} every year, until you cancel.`:`${esc(price(k))} is charged today and every year, until you cancel.`} Cancel any time at Google Play.</div>`:""}</div>`};
   return `<button class="back" data-a="back">${ico.back} Back</button><div class="top"><h1>Plans</h1></div>
   <div class="note" style="margin:0 4px;font-size:16px">${trialLeft()?`Everything is free until ${dayText(me.trial)}. You only pay if you choose a plan.`:me.level==="free"?"You have the free plan: 3 plants, live readings and care advice.":""}</div>
   ${box("plus","Plus",["As many plants as you like","History, and when to water next","Water reminders"])}
@@ -1358,7 +1358,7 @@ function vPlans(){
   ${me.of?`<div class="note">You use the plants of ${esc(me.of)}, so their plan counts.</div>`:canBuy()?`<button class="btn alt" data-a="restore">I already paid</button>`:`<div class="note">You choose a plan in the Plant Hub app on an Android phone. It then counts everywhere you sign in.</div>`}`;
 }
 async function sendToken(token){
-  const r=await guestPost("bought",{token}),j=await r.json();if(!r.ok)throw new Error(j.error);me=j;
+  const r=await guestPost("bought",{token}),j=await r.json();if(!r.ok)throw new Error(j.error);me=j;LS.set("ph.paid",token);
 }
 async function buyPlan(k){
   if(S.buying)return;S.buying=k;render();
@@ -1367,7 +1367,8 @@ async function buyPlan(k){
   S.buying="";render();
 }
 async function restorePlan(quiet){
-  try{const l=JSON.parse(await appDo("owned"));if(!l.length){if(!quiet)flash("Google Play has no plan for this account.");return}
+  try{const l=JSON.parse(await appDo("owned",{account:me.acct}));if(!l.length){if(!quiet)flash("Google Play has no plan for this account.");return}
+    if(quiet&&LS.get("ph.paid")===l[0])return; // the server knows this one
     await sendToken(l[0]);if(!quiet)flash("Your plan is back.");render()}catch(e){if(!quiet)flash("Not found: "+e.message)}
 }
 /* Water reminders: the phone itself reminds, at 9 in the morning, from what the forecast says */
@@ -2152,7 +2153,7 @@ async function guestStart(){
     history.replaceState(null,"",location.hash.startsWith("#j=")?"/":location.href);retry=0;S.ha="online";if(settings.demo){settings.demo=false;saveSettings()}
     wsCall({type:"ph/geo"},m=>{if(m.success&&m.result){S.geo=m.result;LS.set("ph.geo",S.geo);S.country=m.result.country||"";LS.set("ph.country",S.country);render()}});
     wsCall({type:"ph/addresses"},m=>{if(m.success){S_addr=m.result;render()}});
-    H.at={};if(CLOUD)askPrices();pullPlants();guestStates();clearInterval(gT);gT=setInterval(guestStates,CLOUD?300000:15000);pollShare();
+    H.at={};if(CLOUD){askPrices();if(canBuy()&&me.level!=="pro"&&!me.of)restorePlan(true)}pullPlants();guestStates();clearInterval(gT);gT=setInterval(guestStates,CLOUD?300000:15000);pollShare();
   }catch(e){S.haErr="";if(me.status==="wait"){S.joinErr="No connection. Trying again…"}S.ha="offline";render();again()}
 }
 function guestStates(){

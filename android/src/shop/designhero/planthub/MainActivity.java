@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
     s.setTextZoom(100);
     bridge = new Bridge(this);
     web.addJavascriptInterface(new Object() {
-      @JavascriptInterface public int version() { return 2; } // 2: reminders and sign-in through the browser. 3 will be: buying a plan
+      @JavascriptInterface public int version() { return 3; } // 2: reminders and sign-in through the browser. 3: buying a plan
       @JavascriptInterface public void call(final String id, final String cmd, final String args) {
         if (!trusted) return;
         runOnUiThread(new Runnable() { public void run() { if (trusted) bridge.call(id, cmd, args); } });

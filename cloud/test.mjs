@@ -33,14 +33,14 @@ const mock = http.createServer((q, r) => {
 /* ---------- the pretend phone: what the Android app offers the page ---------- */
 const phone = () => {
   const mac = "5C:85:7E:12:AB:CD", boot = Math.floor(Date.now() / 1000) - 50 * 3600, le = (v, n) => [...Array(n)].map((_, i) => Math.floor(v / 256 ** i) & 255), hx = a => a.map(x => x.toString(16).padStart(2, "0")).join("");
-  let scan = null, rec = -1; window.moist = 23; window.calls = []; window.reminders = null; window.toBuy = "";
+  let scan = null, rec = -1; window.moist = 23; window.calls = []; window.reminders = null; window.toBuy = location.protocol.startsWith("http") && localStorage.toBuy || "";
   const adv = () => PHApp.heard(mac, -45, "71209800" + "01" + mac.split(":").reverse().join("").toLowerCase() + "0d" + "081001" + hx([window.moist]));
   window.PlantHubApp = {version: () => 3, call(id, cmd, args) {
     const a = JSON.parse(args), say = v => setTimeout(() => PHApp.reply(id, true, v), 5); window.calls.push(cmd + (a.quiet ? " quiet" : ""));
     if (cmd === "scan") { clearInterval(scan); scan = setInterval(adv, 150); return say("") }
     if (cmd === "remind") { window.reminders = a.list; return say("") }
     if (cmd === "prices") return say(JSON.stringify({plus: "฿529", pro: "฿879"}));
-    if (cmd === "buy") { window.bought = a; return say(window.toBuy) }
+    if (cmd === "buy") { window.bought = a; return window.lost ? 0 : say(window.toBuy) }
     if (cmd === "owned") return say(JSON.stringify(window.toBuy ? [window.toBuy] : []));
     if (cmd === "scanstop") { clearInterval(scan); return say("") }
     const ch = (a.ch || "").slice(4, 8);
@@ -141,7 +141,8 @@ try {
   ok(await tell("made-up-token") === 400 && await tell("token-of-somebody") === 400 && acks === 0, "a made-up or borrowed purchase gives nothing");
   await d.evaluate(() => { window.toBuy = "token-plus-dan" }); await d.click('[data-a="buy"][data-v="plus"]'); await d.waitForFunction(() => me.level === "plus" && S.view === "home"); ok(acks === 1 && await d.evaluate(() => bought.account === me.acct && document.querySelectorAll('.card[data-a="open"]').length === 5), "buying Plus wakes all plants"); await shot(d, "11-plus");
   ok(await ask(d) === 402, "Plus has no Sprout");
-  await d.evaluate(() => { window.toBuy = "token-pro-dan"; S.view = "plans"; render() }); await d.click('[data-a="buy"][data-v="pro"]'); await d.waitForFunction(() => me.level === "pro" && S.view === "home"); ok(await ask(d) === 200, "Pro has Sprout");
+  await d.evaluate(() => { window.lost = true; S.view = "plans"; render() }); await d.click('[data-a="buy"][data-v="pro"]'); await d.waitForFunction(() => window.bought && bought.plan === "pro");
+  await d.evaluate(() => { localStorage.toBuy = "token-pro-dan" }); await d.reload(); await d.waitForFunction(() => me.level === "pro"); ok(acks === 2, "a payment that was cut off is found again at the next start"); ok(await ask(d) === 200, "Pro has Sprout"); await d.evaluate(() => { S.view = "home"; render() });
   await d.click('[data-a="settings"]'); await d.click('[data-a="faminvite"]'); await d.waitForFunction(() => S.fam && S.fam.code); const fam = await d.evaluate(() => S.fam.code.code); await shot(d, "12-family");
   const e = await open(phone); await e.goto(URL_ + "/?s=" + await signIn(e, "eve@example.com")); await e.waitForSelector("text=Add my first plant");
   ok(!(await call(e, {type: "ph/join", code: "00000000"})).success, "a wrong family code does nothing");

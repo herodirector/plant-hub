@@ -2,3 +2,5 @@ cloud/dist/
 .wrangler/
 node_modules/
 .dev.vars
+android/build/
+android/.gradle/
