@@ -54,6 +54,8 @@ label.f{display:block;font-size:13px;color:var(--dim);margin:14px 4px 6px}
 .rd{font-size:13px;color:var(--dim);margin-top:6px}
 .hero{height:280px;border-radius:var(--r);margin:8px 0 14px}
 .back{display:inline-flex;align-items:center;gap:10px;color:var(--txt);font-size:18px;font-weight:700;min-height:52px;padding:0 22px 0 18px;margin:4px 0 8px;border-radius:99px;background:#2F4433;box-shadow:0 4px 16px #0007;position:sticky;top:calc(10px + env(safe-area-inset-top));z-index:30}
+.addbar{position:sticky;bottom:0;z-index:15;padding:8px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}.addbar .btn{min-height:60px;font-size:20px;margin-top:8px}
+.idp{width:100%!important;height:auto;max-height:46vh!important;object-fit:contain;background:#0C120D}.idv .addbar{background:linear-gradient(transparent,#121912 24%)}
 .sect{background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:12px}
 .gauge{margin:12px 0}
 .gauge .h{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}
@@ -981,7 +983,7 @@ async function autoAdd(){
 function foundCard(){
   if(isDemo()||!canEdit()||!syncReady)return "";
   const skip=LS.get("ph.skip",[]),k=liveFree().find(x=>!skip.includes(x));if(!k)return "";
-  return `<div class="sect" style="margin:12px 0"><div style="font-weight:700;font-size:20px">New sensor found</div><div class="note" style="margin:2px 0 10px;font-size:15px">Its soil is at ${esc(S.sensors[k].moisture.state)}%. Which plant is it in?</div>${needSensor().map(p=>plantRow(p,"give",k)).join("")}<button class="btn" data-a="givenew" data-key="${esc(k)}">A new plant</button><button class="btn alt" data-a="giveno" data-key="${esc(k)}">Not now</button></div>`;
+  return `<div class="sect" style="margin:12px 0"><div style="font-weight:700;font-size:20px">New sensor found</div><div class="note" style="margin:2px 0 10px;font-size:15px">Sensor ${sensorCode(k)}, soil at ${esc(S.sensors[k].moisture.state)}%. Which plant is it in?</div>${needSensor().map(p=>plantRow(p,"give",k)).join("")}<button class="btn" data-a="givenew" data-key="${esc(k)}">A new plant</button><button class="btn alt" data-a="giveno" data-key="${esc(k)}">Not now</button></div>`;
 }
 function giveSensor(p,k){
   if(p.sensor&&p.sensor!==k)p.was=p.sensor;
@@ -1073,7 +1075,7 @@ async function wikiInfo(x){
     try{
       const r=await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(t.replace(/ /g,"_")));
       if(!r.ok)continue;const j=await r.json();
-      if(j.thumbnail&&j.thumbnail.source){x.thumb=j.thumbnail.source;x.desc=j.description||"";render();return}
+      if(j.thumbnail&&j.thumbnail.source){x.thumb=j.thumbnail.source;const o=j.originalimage;x.big=!o?"":o.width>960?x.thumb.replace(/\/\d+px-/,"/960px-"):o.source;x.desc=j.description||"";render();return}
       if(j.description&&!x.desc){x.desc=j.description}
     }catch(e){}
   }
@@ -1092,7 +1094,15 @@ async function identify(dataUrl){
   }catch(e){S.identify={err:"Identification failed: "+e.message}}
   render();
 }
-const identBox=ctx=>!S.identify?"":S.identify.busy?`<div class="msg">Identifying…</div>`:S.identify.err?`<div class="msg">${esc(S.identify.err)}</div>`:`<div class="msg" style="padding-bottom:14px">${S.identify.photo?`<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><img src="${S.identify.photo}" alt="" style="width:64px;height:64px;border-radius:12px;object-fit:cover"><span class="note" style="margin:0">Your photo. Pick the plant that looks like it:</span></div>`:"<b>Looks like:</b>"}${S.identify.results.map((x,i)=>`<button class="res" data-a="useid" data-ctx="${ctx}" data-i="${i}" style="display:flex;gap:12px;align-items:center">${x.thumb?`<img src="${esc(x.thumb)}" alt="" style="width:72px;height:72px;border-radius:12px;object-fit:cover;flex:none">`:`<div style="width:72px;height:72px;border-radius:12px;background:#31503A;flex:none"></div>`}<span style="min-width:0"><b>${esc(x.name)}</b>${x.score!=null?" · "+Math.round(x.score*100)+"%":""}<small>${esc(x.species)}</small>${x.desc?`<small style="font-style:normal">${esc(x.desc)}</small>`:""}</span></button>`).join("")}<div class="attr">Reference pictures from Wikipedia.</div><div class="attr">Identification by Pl@ntNet. The image-based plant species identification service used, is based on the Pl@ntNet recognition API, regularly updated and accessible through the site https://my.plantnet.org/</div></div>`;
+const identBox=ctx=>!S.identify?"":S.identify.busy?`<div class="msg">Identifying…</div>`:S.identify.err?`<div class="msg">${esc(S.identify.err)}</div>`:`<div class="msg" style="padding-bottom:14px">${S.identify.photo?`<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><img src="${S.identify.photo}" alt="" style="width:64px;height:64px;border-radius:12px;object-fit:cover"><span class="note" style="margin:0">Your photo. Tap a plant below to see it big:</span></div>`:"<b>Looks like:</b>"}${S.identify.results.map((x,i)=>`<button class="res" data-a="idbig" data-ctx="${ctx}" data-i="${i}" style="display:flex;gap:12px;align-items:center">${x.thumb?`<img src="${esc(x.thumb)}" alt="" style="width:72px;height:72px;border-radius:12px;object-fit:cover;flex:none">`:`<div style="width:72px;height:72px;border-radius:12px;background:#31503A;flex:none"></div>`}<span style="min-width:0"><b>${esc(x.name)}</b>${x.score!=null?" · "+Math.round(x.score*100)+"%":""}<small>${esc(x.species)}</small>${x.desc?`<small style="font-style:normal">${esc(x.desc)}</small>`:""}</span></button>`).join("")}<div class="attr">Reference pictures from Wikipedia.</div><div class="attr">Identification by Pl@ntNet. The image-based plant species identification service used, is based on the Pl@ntNet recognition API, regularly updated and accessible through the site https://my.plantnet.org/</div></div>`;
+function idView(){
+  const I=S.identify,x=S.idBig!=null&&I&&I.results&&I.results[S.idBig];if(!x)return "";
+  const n=I.results.length,i=S.idBig;
+  return `<div class="look idv" role="dialog" aria-label="${esc(x.name)}"><button class="back" data-a="back">${ico.back} Back</button>${x.thumb?`<img class="idp" src="${esc(x.big||x.thumb)}" data-small="${esc(x.thumb)}" alt="${esc(x.name)}" onerror="if(this.src!==this.dataset.small)this.src=this.dataset.small">`:`<div class="empty">No picture of this one</div>`}
+   <h1 style="font-size:28px;margin:12px 0 0">${esc(x.name)}</h1><div class="note" style="margin:2px 0 10px;font-size:15px"><i>${esc(x.species)}</i>${x.score!=null?" · "+Math.round(x.score*100)+"% match":""}${x.desc?"<br>"+esc(x.desc):""}</div>
+   ${I.photo?`<div style="display:flex;align-items:center;gap:12px"><img src="${I.photo}" alt="Your photo" style="width:120px;height:120px;border-radius:16px;object-fit:cover"><span class="note" style="margin:0;font-size:15px">Your photo.<br>Do they look the same?</span></div>`:""}
+   <div class="addbar"><button class="btn" data-a="useid" data-ctx="${S.view==="add"?"add":"detail"}" data-i="${i}">Yes, this is my plant</button>${n>1?`<button class="btn alt" data-a="idbig" data-i="${(i+1)%n}">No, show me the next one</button>`:""}</div></div>`;
+}
 
 /* ---------- views ---------- */
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1167,6 +1177,15 @@ function todoFor(p,s){
   if(s.issues.includes("Battery low"))out.push("<b>Sensor battery low.</b> Swap the CR2032 coin cell.");
   return out.length?`<div class="todo">${out.join("<br>")}</div>`:"";
 }
+// Home Assistant reads this plant's sensor by itself: no Bluetooth list is ever needed for it
+const haOwn=p=>!!p.sensor&&!p.sensor.startsWith("phone_");
+const heardAt=p=>Math.max((S.heard[S_addr[p.sensor]]||0)*1000,...Object.values(S.sensors[p.sensor]||{}).map(v=>+new Date(v.updated)||0));
+const quiet=p=>Date.now()-heardAt(p)>2*36e5;
+function checkNow(p){
+  if(S.ha!=="online"){flash("No connection. Trying again…");connectHA();return}
+  S.chk=p.id;render();if(GUEST)guestStates();else freshen();
+  setTimeout(()=>{S.chk=null;const m=(S.sensors[p.sensor]||{}).moisture;flash(m?`Soil is at ${m.state}%. The sensor last spoke ${minAgo(heardAt(p))}.`:"Nothing from this sensor yet.")},1500);
+}
 function vDetail(){
   const p=plants().find(x=>x.id===S.sel); if(!p){S.view="home";return vHome()}
   const s=statusOf(p),r=s.r||{},L=limits(p);
@@ -1184,7 +1203,7 @@ function vDetail(){
      ${gauge("Fertility",r.conductivity,"µS/cm",1000,null,"")}
      ${gauge("Sensor battery",r.battery,"%",100,15,r.battery!=null&&r.battery<15?"warn":"")}
      <div class="note">The white mark is the level below which the plant gets flagged.</div>
-     ${isDemo()||!canEdit()||btProblem()==="nobt"?"":phoneBox("Read now with this phone",p.id)}
+     ${isDemo()?"":haOwn(p)?`<button class="btn" data-a="check" data-id="${esc(p.id)}">${S.chk===p.id?"Checking…":"Refresh"}</button>${canEdit()&&!btProblem()&&!GUEST&&(quiet(p)||S.btc||S.btmsg)?phoneBox("Read it with this phone",p.id):""}`:canEdit()&&btProblem()!=="nobt"?phoneBox("Read now with this phone",p.id):""}
    </div>
    ${histCard(p,r)}`}
    <button class="btn" data-a="chat" data-id="${esc(p.id)}">Ask Sprout about this plant</button>
@@ -1203,7 +1222,7 @@ function vDetail(){
      <label class="f">Flag "not enough sun" when the daylight average is below: <b id="vl">${L.minLux}</b> lx</label><input type="range" min="0" max="20000" step="100" value="${L.minLux}" data-f="minLux" data-id="${esc(p.id)}">
      <label class="f">Flag "too much sun" when the daylight average is above: <b id="vx">${L.maxLux||"never"}</b></label><input type="range" min="0" max="60000" step="1000" value="${L.maxLux}" data-f="maxLux" data-id="${esc(p.id)}">`}
      <button class="btn alt" data-a="resetlim" data-id="${esc(p.id)}">Reset limits to this plant type</button>
-     ${!p.sensor?"":`<div class="note" style="margin-top:14px">Sensor ${plantCode(p)||"read by phone"}</div><button class="btn alt" data-a="blink" data-key="${esc(p.sensor)}">${S.blink===p.sensor?"Connecting to sensor…":"Make this sensor blink"}</button>`}
+     ${!p.sensor?"":`<div class="note" style="margin-top:14px">Sensor ${plantCode(p)||"read by phone"}</div>${haOwn(p)&&!GUEST&&!btProblem()?`<button class="btn alt" data-a="readnow" data-id="${esc(p.id)}">Read it with this phone</button>`:""}<button class="btn alt" data-a="blink" data-key="${esc(p.sensor)}">${S.blink===p.sensor?"Connecting to sensor…":"Make this sensor blink"}</button>`}
      <button class="btn red" data-a="del" data-id="${esc(p.id)}">Remove plant</button></div>`}
    <datalist id="names">${NAMES.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`;
 }
@@ -1220,7 +1239,7 @@ function vAdd(){
   const photo=a.photo||(pr&&pr.photo)||"";
   return `<button class="back" data-a="back">${ico.back} Back</button><div class="top"><h1>Add plant</h1></div>
    <div class="sect">
-   <label class="f" style="margin-top:0">1. Sensor</label>${sel?`<div style="font-size:17px"><b style="color:#7CE69A">✓ Connected.</b> Soil at ${esc(S.sensors[sel].moisture.state)}%</div><div class="note" style="margin-top:4px">Not in this plant? <button class="lnk" data-a="nosensor">Use another one</button></div>`:`${fs.length?`<div class="note" style="margin:0 0 4px">Which one is in this plant?</div>${fs.map(k=>`<button class="btn alt" data-a="picks" data-key="${esc(k)}">The one that shows ${esc(S.sensors[k].moisture.state)}% moisture</button>`).join("")}`:`<div class="note" style="margin:0 0 4px">Push the sensor into the soil. No sensor? Skip this, you can add one later.</div>`}${phoneBox("Connect the sensor")}`}
+   <label class="f" style="margin-top:0">1. Sensor</label>${sel?`<div style="font-size:17px"><b style="color:#7CE69A">✓ ${sensorCode(sel)?"Sensor "+sensorCode(sel):"Connected"}.</b> Soil at ${esc(S.sensors[sel].moisture.state)}%</div><div class="note" style="margin-top:4px">Not in this plant? <button class="lnk" data-a="nosensor">Use another one</button></div>`:`${fs.length?`<div class="note" style="margin:0 0 4px">Which one is in this plant?</div>${fs.map(k=>`<button class="btn alt" data-a="picks" data-key="${esc(k)}">The one that shows ${esc(S.sensors[k].moisture.state)}% moisture</button>`).join("")}`:`<div class="note" style="margin:0 0 4px">Push the sensor into the soil. No sensor? Skip this, you can add one later.</div>`}${phoneBox("Connect the sensor")}`}
    <label class="f">2. Photo of the plant</label>
    <div class="row" style="align-items:center">${photoBox({name:a.name||a.species||"?",photo},"","width:84px;height:84px;border-radius:18px;flex:none")}<div><button class="btn alt" style="margin-top:0" data-a="addcam">Take photo</button><button class="btn alt" data-a="addphoto">Choose from library</button>${a.photo?`<button class="btn" data-a="addident">Identify this plant</button>`:""}</div></div>
    ${identBox("add")}
@@ -1231,7 +1250,14 @@ function vAdd(){
    </div>
    ${has?`<div class="sect care"><div style="font-weight:700;font-size:18px">What it needs</div><div class="note" style="margin:2px 0 0">${esc(c.label)}${c.known?"":" (not sure of the exact type, using general advice)"}</div><dl style="margin:0"><dt>Water</dt><dd>${esc(c.water)}</dd><dt>Light</dt><dd>${esc(c.light)}</dd><dt>Soil</dt><dd>${esc(c.soil)}</dd><dt>Feeding</dt><dd>${esc(c.feed)}</dd><dt>Watch for</dt><dd>${esc(c.watch)}</dd></dl><div class="note">Alerts will use: needs water below ${c.minMoisture}%, not enough sun below a daylight average of ${c.minLux} lx.</div></div>`:""}
    <datalist id="names">${NAMES.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
-   <button class="btn" data-a="save">Add plant</button>`;
+   <div class="addbar"><button class="btn" data-a="save">Add this plant</button></div>`;
+}
+function vAdded(){
+  const p=S.plants.find(x=>x.id===S.sel);if(!p){S.view="home";return vHome()}
+  return `<div class="sect" role="status" style="text-align:center;padding:36px 20px;margin-top:24px"><svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="46" fill="#5BBF5A"/><path d="M28 50l14 14 27-31" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+   <h1 style="font-size:30px;margin:16px 0 4px">${esc(p.name)} is added</h1><div class="note" style="font-size:17px;margin:0 0 18px">${p.sensor?`Its sensor${plantCode(p)?" "+plantCode(p):""} is connected.`:"It has no sensor yet. You can connect one later, on its page."}</div>
+   ${photoBox(p,"","width:140px;height:140px;border-radius:28px;margin:0 auto 18px;font-size:40px")}
+   <button class="btn" data-a="home">Done</button><button class="btn alt" data-a="open" data-id="${esc(p.id)}">See this plant</button><button class="btn alt" data-a="add">Add another plant</button></div>`;
 }
 function vSettings(){
   if(GUEST)return `<button class="back" data-a="back">${ico.back} Back</button><div class="top"><h1>Settings</h1></div>
@@ -1541,23 +1567,41 @@ function btValid(d){return d.byteLength>=10&&d.getUint8(7)<=100}
 async function chooseSensor(want,name){
   closeKey();
   const k=document.createElement("div");k.id="pickkey";
-  const ps=S.plants.filter(plantCode).sort((a,b)=>a.name.localeCompare(b.name)),two=ps.length>3;
+  const ps=name?[]:S.plants.filter(plantCode).sort((a,b)=>a.name.localeCompare(b.name)),two=ps.length>3;
   const row=p=>`<div class="k${plantCode(p)===want?" on":""}"><b>${plantCode(p)}</b><span>${esc(p.name)}</span></div>`;
-  k.innerHTML=`<div class="t">${want?"Tap the one ending in "+want+", then Pair":"Hold the phone against the sensor. Tap the name with the strongest signal, then Pair"}</div>${ps.length?`<div class="g${two?" two":""}${ps.length>10?" many":""}">${ps.map(row).join("")}</div>`:""}`;
+  k.innerHTML=`<div class="t">${want?"Tap the one ending in "+want+", then Pair":(name?"Finding the sensor of "+esc(name)+". ":"")+"Hold the phone against the sensor, tap the name with the strongest signal, then Pair"}</div>${ps.length?`<div class="g${two?" two":""}${ps.length>10?" many":""}">${ps.map(row).join("")}</div>`:""}`;
   document.body.appendChild(k);
   try{return await navigator.bluetooth.requestDevice(BTFILT)}finally{k.remove()}
 }
 const closeKey=()=>{const k=document.getElementById("pickkey");if(k)k.remove()};
+// Where Chrome allows it (its two Bluetooth switches are on), a sensor picked once on this phone is found again without the list,
+// and its number comes with its own broadcast. Without them the number comes from what Home Assistant hears, see guessCode
+async function devAgain(p){
+  if(S_dev[p.sensor])return S_dev[p.sensor];
+  const id=LS.get("ph.devs",{})[p.id];if(!id||S.devNo===p.id||!navigator.bluetooth.getDevices)return null;
+  try{return (await navigator.bluetooth.getDevices()).find(d=>d.id===id)||null}catch(e){return null}
+}
+const devKeep=(p,d)=>{if(d.id)LS.set("ph.devs",Object.assign(LS.get("ph.devs",{}),{[p.id]:d.id}))};
+async function sensorNumber(dev){
+  if(!dev.watchAdvertisements)return "";
+  const stop=new AbortController();
+  try{return await Promise.race([new Promise(r=>setTimeout(()=>r(""),4000)),new Promise((ok,no)=>{
+    dev.addEventListener("advertisementreceived",e=>{const d=e.serviceData&&e.serviceData.get(btUuid("fe95"));
+      if(d&&d.byteLength>=11)ok([6,5].map(i=>d.getUint8(i).toString(16).padStart(2,"0")).join(":").toUpperCase())},{signal:stop.signal});
+    dev.watchAdvertisements({signal:stop.signal}).catch(no)})])}
+  catch(e){return ""}finally{stop.abort()}
+}
 async function phoneScan(want){
   S.btc=null;const goal=want&&S.plants.find(p=>p.id===want);
   const pr=btProblem();
   if(pr){btSay(pr==="secure"?"secure":"This browser cannot use Bluetooth. Use Chrome on an Android phone.");return}
   let dev,step="choosing sensor";
-  const known=goal&&S_dev[goal.sensor]; // picked before since Chrome was opened: no list needed
+  const known=goal&&await devAgain(goal); // picked before since Chrome was opened: no list needed
   try{dev=known||await chooseSensor(goal?plantCode(goal):"",goal?goal.name:"")}
   catch(e){btSay(/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e));return}
   btSay("Paired. Reading the sensor, keep the phone next to it…");
   try{
+    const num=(!goal||!plantCode(goal)||!known)&&await sensorNumber(dev)||"";
     step="connecting";
     const g=await Promise.race([dev.gatt.connect(),new Promise((_,r)=>setTimeout(()=>r(new Error("timed out, move closer and try again")),20000))]);
     step="finding the sensor service on "+(dev.name||"device");await new Promise(r=>setTimeout(r,1500));
@@ -1589,18 +1633,19 @@ async function phoneScan(want){
     const v={temperature:d.getInt16(0,true)/10,illuminance:d.getUint32(3,true),moisture:d.getUint8(7),conductivity:d.getUint16(8,true)};
     if(bat!=null)v.battery=bat;
     step="saving to Home Assistant";
-    const b=clock?at-clock:null,c={dev,v,b,t:at,key:"phone_"+hash8(dev.id||dev.name||"x"),code:"",goal:goal?goal.id:""};
+    const b=clock?at-clock:null,c={dev,v,b,t:at,key:"phone_"+hash8(dev.id||dev.name||"x"),code:num,goal:goal?goal.id:""};
     const seen=Object.keys(S_dev).find(k=>S_dev[k]===dev||S_dev[k].id===dev.id);
     const own=S.plants.find(p=>p.sensor===(seen||c.key)),free=seen||c.key; // same Chrome session: the device id still counts
     const hit=own?{plant:own}:S.sensors[free]?{key:free}:matchClock(b,at);
-    if(hit&&hit.plant)await btLink(c,hit.plant,false);
+    if(hit&&hit.plant&&!plantCode(hit.plant))c.code=c.code||guessCode(v);
+    if(hit&&hit.plant){await btLink(c,hit.plant,false);useHaSensors()}
     else{
-      c.code=guessCode(v);
+      c.code=c.code||guessCode(v);
       if(!goal)await btUse(c,hit?hit.key:c.key);
       else if(!goal.bt||known){await btLink(c,goal,false);useHaSensors()}
       else{S.btc=c;btShow("")} // its clock differs from last time: a new battery, or another plant's sensor. Only the person knows
     }
-  }catch(e){try{dev.gatt.disconnect()}catch(_){}if(known)delete S_dev[goal.sensor];
+  }catch(e){try{dev.gatt.disconnect()}catch(_){}if(known){delete S_dev[goal.sensor];S.devNo=goal.id}
     btSay("I could not read the sensor. Hold the phone right next to it and try again. (Problem while "+step+": "+(e.message||e)+")")}
 }
 async function btClock(g){
@@ -1633,8 +1678,8 @@ async function btLink(c,p,asked){
   else await btSave(p.sensor,Object.assign({},c,{code:c.code||p.code}));
   if(c.b)p.bt={b:c.b,t:c.t};
   if(codeOf(c.code)&&!codeOf(S_addr[p.sensor]))p.code=codeOf(c.code);
-  S_dev[p.sensor]=c.dev;S.btc=c.goal===p.id?null:Object.assign({},c,{plant:p.id,asked});savePlants();
-  btShow(c.goal===p.id?"Read just now: "+btVals(c.v):"");
+  S_dev[p.sensor]=c.dev;devKeep(p,c.dev);S.devNo="";S.btc=c.goal===p.id?null:Object.assign({},c,{plant:p.id,asked});savePlants();
+  btShow(c.goal===p.id?(plantCode(p)?"Sensor "+plantCode(p)+" saved on "+p.name+". ":"Sensor saved on "+p.name+". ")+btVals(c.v):"");
 }
 // Free sensor: select it for the plant being added
 async function btUse(c,key){
@@ -1876,12 +1921,12 @@ function render(){
   const keep=document.activeElement&&document.activeElement.dataset&&(document.activeElement.dataset.f||document.activeElement.dataset.s||document.activeElement.dataset.g||document.activeElement.dataset.c==="joinname");
   if(keep&&document.activeElement.tagName==="INPUT"&&document.activeElement.type!=="range") return;
   if(GUEST&&me.status!=="ok"){if(keep)return;app.innerHTML=vJoin();return}
-  const v={home:vHome,detail:vDetail,add:vAdd,settings:vSettings,chat:vChat,supplies:vSupplies}[S.view]();
+  const v={home:vHome,detail:vDetail,add:vAdd,added:vAdded,settings:vSettings,chat:vChat,supplies:vSupplies}[S.view]();
   app.style.setProperty("--t",-(Date.now()/1000%86400).toFixed(2)+"s");
-  const now=Date.now(),since=(k,v)=>{const o=ANIM[k];if(!o||o.v!==v)ANIM[k]={v,at:now};return now-ANIM[k].at},e=since("e",S.view+(S.view==="detail"||S.view==="chat"?S.sel:"")),c=since("c",[S.view,S.sel,S.hm,S.hr].join()),g=since("m",S.msg);
+  const now=Date.now(),since=(k,v)=>{const o=ANIM[k];if(!o||o.v!==v)ANIM[k]={v,at:now};return now-ANIM[k].at},e=since("e",S.view+(S.view==="detail"||S.view==="added"||S.view==="chat"?S.sel:"")),c=since("c",[S.view,S.sel,S.hm,S.hr].join()),g=since("m",S.msg);
   for(const [k,x] of [["--e",e],["--c",c],["--m",g]])app.style.setProperty(k,-x+"ms");
   app.className=(e<1300?"enter ":"")+(c<1300?"draw":"");
-  app.innerHTML=v+compareView()+photoView()+(S.msg?`<div class="msg toast">${esc(S.msg)}</div>`:"");
+  app.innerHTML=v+compareView()+photoView()+idView()+(S.msg?`<div class="msg toast">${esc(S.msg)}</div>`:"");
   navSync();
   if(e<1300)app.querySelectorAll(".scene,.hero,.card,.sect,.todo").forEach((x,i)=>x.style.setProperty("--i",Math.min(i,9)));
 }
@@ -1890,13 +1935,14 @@ function render(){
 const HOME={view:"home"};
 let nav=(history.state&&history.state.nav)||[HOME],navWait=false,navY={},lastY=0;
 history.scrollRestoration="manual";
-const navKey=n=>[n.view,n.sel||"",n.supP||"",n.look||"",n.cmp?1:0].join("|");
-const navNow=()=>({view:S.view,sel:S.view==="detail"||S.view==="chat"?S.sel:null,supP:S.view==="supplies"?S.supP:"",look:S.look||null,cmp:S.cmp||null});
+const navKey=n=>[n.view,n.sel||"",n.supP||"",n.look||"",n.cmp?1:0,n.idBig!=null?1:0].join("|");
+const navNow=()=>({view:S.view,sel:["detail","chat","added"].includes(S.view)?S.sel:null,supP:S.view==="supplies"?S.supP:"",look:S.look||null,cmp:S.cmp||null,idBig:S.idBig!=null?S.idBig:null});
 function navShow(n){
   try{document.activeElement&&document.activeElement.blur()}catch(e){}
   if(V.on)voiceStop();
-  S.view=n.view;if(n.sel!==undefined)S.sel=n.sel;S.supP=n.supP||"";S.look=n.look||null;S.cmp=n.cmp||null;
-  S.identify=null;S.btc=null;S.btmsg="";
+  const same=n.view===S.view&&(n.sel==null||n.sel===S.sel); // only a picture was closed: keep what is on the screen behind it
+  S.view=n.view;if(n.sel!=null)S.sel=n.sel;S.supP=n.supP||"";S.look=n.look||null;S.cmp=n.cmp||null;S.idBig=n.idBig!=null&&S.identify?n.idBig:null;
+  if(!same){S.identify=null;S.btc=null;S.btmsg=""}
 }
 function navSync(){
   if(navWait)return;
@@ -1905,8 +1951,9 @@ function navSync(){
   const at=k===navKey(HOME)?0:nav.findIndex(n=>navKey(n)===k);
   if(at>=0&&at<top){navWait=true;history.go(at-top);return}
   if(cur.look&&nav[top].look){nav=nav.slice(0,-1).concat(cur);history.replaceState({nav},"");return} // older and newer photo
+  if(nav[top].view==="add"&&cur.view==="added"||nav[top].view==="added"){nav=nav.slice(0,-1).concat(cur);history.replaceState({nav},"");scrollTo(0,0);return} // Back never returns to a finished form
   navY[top]=lastY;nav=nav.concat(cur);history.pushState({nav},"");
-  if(!cur.look&&!cur.cmp)scrollTo(0,0);
+  if(!cur.look&&!cur.cmp&&cur.idBig==null)scrollTo(0,0);
 }
 addEventListener("popstate",e=>{
   nav=(e.state&&e.state.nav)||[HOME];
@@ -1953,6 +2000,7 @@ document.addEventListener("click",e=>{
   else if(a==="demo"){settings.demo=!isDemo();saveSettings();if(!isDemo())connectHA();S.view="home"}
   else if(a==="blink"){if(String(t.dataset.key).startsWith("phone_")){phoneBlink(t.dataset.key);return}blink(t.dataset.key);return}
   else if(a==="phonescan"){phoneScan();return}
+  else if(a==="check"){const p=S.plants.find(x=>x.id===id);if(p)checkNow(p);return}
   else if(a==="readnow"){phoneScan(id);return}
   else if(a==="btno"){S.btc=null;S.btmsg=""}
   else if(a==="limits"){S.limOpen=!S.limOpen}
@@ -2001,7 +2049,8 @@ document.addEventListener("click",e=>{
   else if(a==="room"){S.room=t.dataset.v}
   else if(a==="setroom"){const v=t.dataset.v;if(t.dataset.ctx==="add"){S.addSensor=Object.assign(S.addSensor||{},{room:v})}else{const p=S.plants.find(q=>q.id===S.sel);if(p){p.room=v;savePlants()}}}
   else if(a==="resetlim"){const p=S.plants.find(q=>q.id===id);if(p){const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;delete p.maxLux;savePlants();flash("Limits reset for "+c.label)}}
-  else if(a==="useid"){const x=(S.identify.results||[])[+t.dataset.i];
+  else if(a==="idbig"){S.idBig=+t.dataset.i}
+  else if(a==="useid"){S.idBig=null;const x=(S.identify.results||[])[+t.dataset.i];
     if(x&&t.dataset.ctx==="add"){S.addSensor=Object.assign(S.addSensor||{},{species:x.species||x.name});delete S.addSensor.ctype;delete S.addSensor.key;if(!S.addSensor.name)S.addSensor.name=x.name;S.identify=null}
     else if(x){const p=S.plants.find(q=>q.id===S.sel);if(p){p.species=x.species||x.name;delete p.ctype;delete p.key;if(/^(Plant|New plant|Other)/.test(p.name))p.name=x.name||p.name;const c=careFor(p);p.minMoisture=c.minMoisture;p.maxMoisture=c.maxMoisture;p.minLux=c.minLux;delete p.maxLux;savePlants();S.identify=null;flash("Care advice and limits updated for "+c.label)}}}
   else if(a==="del"){if(confirm("Remove this plant from the app? The sensor stays in Home Assistant.")){S.plants=S.plants.filter(p=>p.id!==id);savePlants();photosOf(id).forEach(x=>photoDrop(x.id));S.view="home"}}
@@ -2014,8 +2063,8 @@ document.addEventListener("click",e=>{
     const np={species:(ad.species||"").trim(),key,ctype:ad.ctype||""};np.name=(ad.name||"").trim()||np.species||"New plant";
     const c=careFor(np);
     S.plants.push({id:"p"+Date.now(),name:np.name,species:np.species,key,ctype:np.ctype,room:(ad.room||"").trim(),photo:ad.photo||(pre&&pre.photo)||"",minMoisture:c.minMoisture,maxMoisture:c.maxMoisture,minLux:c.minLux,sensor});
-    const fp=S_bt[sensor],np2=S.plants[S.plants.length-1];if(fp){if(fp.b)np2.bt={b:fp.b,t:fp.t};if(fp.code)np2.code=fp.code}
-    S.btc=null;savePlants();S.view="home";S.addSensor=null;S.identify=null}
+    const fp=S_bt[sensor],np2=S.plants[S.plants.length-1];if(fp){if(fp.b)np2.bt={b:fp.b,t:fp.t};if(fp.code)np2.code=fp.code}if(S_dev[sensor])devKeep(np2,S_dev[sensor]);
+    S.btc=null;savePlants();S.sel=np2.id;S.view="added";S.msg="";S.addSensor=null;S.identify=null}
   render();
 });
 document.addEventListener("input",e=>{
