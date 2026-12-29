@@ -1605,9 +1605,14 @@ function btValid(d){return d.byteLength>=10&&d.getUint8(7)<=100}
 async function chooseSensor(want,name){
   closeKey();
   const k=document.createElement("div");k.id="pickkey";
-  k.innerHTML=`<div class="t">${want?"Tap the one ending in "+want+", then Pair":(name?"Finding the sensor of "+esc(name)+". ":"")+"Hold the phone against the sensor, tap the name with the strongest signal, then Pair"}</div>`;
+  k.innerHTML=`<div class="t">${want?"Tap the one ending in "+want+", then Pair":(name?"Finding the sensor of "+esc(name)+". ":"")+"Hold the phone against the sensor, tap the name with the strongest signal, then Pair"}</div>${want?"":usedKey()}`;
   document.body.appendChild(k);
   try{return await navigator.bluetooth.requestDevice(BTFILT)}finally{k.remove()}
+}
+// All sensors have the same name in Chrome's list, so say which numbers it can not be
+function usedKey(){
+  const l=S.plants.map(p=>[plantCode(p),p.name]).filter(x=>x[0]);
+  return `<div style="font-size:16px;margin:0 0 10px">After Pair, your sensor flashes 3 times. If another one flashes, just pick again.</div>`+(l.length?`<div style="font-weight:700;font-size:16px;margin-bottom:6px">Not these, your other plants have them:</div><div class="g${l.length>5?" two":""}${l.length>16?" many":""}">${l.map(x=>`<div class="k"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join("")}</div>`:"");
 }
 const closeKey=()=>{const k=document.getElementById("pickkey");if(k)k.remove()};
 // Where Chrome allows it (its two Bluetooth switches are on), a sensor picked once on this phone is found again without the list,
@@ -1746,7 +1751,7 @@ async function histRead(p){
   if(btProblem()){flash("Open Plant Hub in Chrome on Android to read the sensor.");return}
   if(S.ha!=="online"){flash("Not connected to Home Assistant.");return}
   let dev,g,lock;const say=t=>{S.hb={id:p.id,t};render()};
-  try{dev=await devAgain(p)||await chooseSensor()}catch(e){flash(/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e));return}
+  try{dev=await devAgain(p)||await chooseSensor(plantCode(p),p.name)}catch(e){flash(/cancel|chosen/i.test(e.message||"")?"No sensor chosen.":"Bluetooth: "+(e.message||e));return}
   say("Connecting, keep the phone next to the sensor...");
   try{
     try{lock=await navigator.wakeLock.request("screen")}catch(e){}
