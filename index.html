@@ -95,7 +95,7 @@ textarea{font:inherit;color:var(--txt);background:var(--card2);border:1px solid 
 .care dt{font-size:12px;font-weight:700;letter-spacing:.4px;color:var(--dim);text-transform:uppercase;margin:14px 0 3px}.care dd{margin:0;font-size:15px;line-height:1.45}
 .todo{background:#2A1412;border-radius:16px;padding:12px 14px;margin-top:10px;font-size:14px;line-height:1.45}.todo b{color:#FF8A80}
 #pickkey{position:fixed;z-index:50;left:0;right:0;top:56%;bottom:0;background:#1E2A20;padding:12px 16px;overflow:auto;color:#fff}
-#pickkey .t{font-weight:700;font-size:18px;margin-bottom:8px}#pickkey .g{display:grid;gap:6px}#pickkey .two{grid-template-columns:1fr 1fr}
+#pickkey.full .free .k{justify-content:center;font-size:34px;padding:16px}#pickkey.full{top:0;padding:calc(20px + env(safe-area-inset-top)) 20px 24px}#pickkey .t{font-weight:700;font-size:18px;margin-bottom:8px}#pickkey .g{display:grid;gap:6px}#pickkey .two{grid-template-columns:1fr 1fr}
 #pickkey .k{display:flex;align-items:baseline;gap:12px;min-width:0;background:#2B3A2D;border-radius:12px;padding:10px 14px;font-size:20px}#pickkey .k b{color:#FFE066;white-space:nowrap}#pickkey .k span{min-width:0;overflow-wrap:anywhere}
 #pickkey button.k{width:100%;text-align:left;color:#fff}#pickkey .k.on{outline:3px solid #6FBF5A}#pickkey .two{gap:5px}#pickkey .two .k{font-size:15px;gap:8px;padding:6px 10px}#pickkey .two .k span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pickkey .many{gap:4px}#pickkey .many .k{font-size:13px;padding:2px 8px}#pickkey .free b{color:#5BE37D}
 .res{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:14px;background:var(--card2);margin-top:8px}.res small{display:block;color:var(--dim);font-style:italic}
@@ -1601,18 +1601,27 @@ function btSay(m){if(!/^Paired/.test(m))closeKey();S.btmsg=m;try{const ae=docume
 async function btWrite(ch,bytes){const b=new Uint8Array(bytes);try{await ch.writeValueWithResponse(b)}catch(e){await ch.writeValue(b)}}
 async function btBlink(ch){for(let i=0;i<3;i++){if(i)await new Promise(r=>setTimeout(r,1000));await btWrite(ch,[0xFD,0xFF])}}
 function btValid(d){return d.byteLength>=10&&d.getUint8(7)<=100}
-// Chrome draws its sensor list over the top half of the screen and no page can change it, so one short instruction sits below it
+// Chrome draws its sensor list over the top half of the screen and lets no page change it or hide a sensor in it.
+// So the numbers come first, on a screen of our own, and Chrome's list opens after that
 async function chooseSensor(want,name){
   closeKey();
-  const k=document.createElement("div");k.id="pickkey";
-  k.innerHTML=`<div class="t">${want?"Tap the one ending in "+want+", then Pair":(name?"Finding the sensor of "+esc(name)+". ":"")+"Hold the phone against the sensor, tap the name with the strongest signal, then Pair"}</div>${want?"":usedKey()}`;
-  document.body.appendChild(k);
-  try{return await navigator.bluetooth.requestDevice(BTFILT)}finally{k.remove()}
+  const k=document.createElement("div");k.id="pickkey";document.body.appendChild(k);
+  try{
+    const free=want?[want]:S.plants.some(plantCode)?freeCodes():[],used=want?[]:S.plants.map(p=>[plantCode(p),p.name]).filter(x=>x[0]);
+    if(!want&&(free.length||used.length)){
+      k.className="full";k.innerHTML=pickFirst(free,used,name);
+      await new Promise((ok,no)=>{k.querySelector("[data-go]").onclick=ok;k.querySelector("[data-no]").onclick=()=>no(new Error("cancelled"))});
+      k.className="";
+    }
+    k.innerHTML=want?`<div class="t">Tap the one ending in ${want}, then Pair</div>`:`<div class="t">${free.length?free.length>1?"Tap the one of these with the fullest bar, then Pair":"Tap this one if its bar is full, then Pair":"Tap the one with the fullest bar, then Pair"}</div>${codeRows(free.map(c=>[c,""]),"free")}`;
+    return await navigator.bluetooth.requestDevice(BTFILT);
+  }finally{k.remove()}
 }
-// All sensors have the same name in Chrome's list, so say which numbers it can not be
-function usedKey(){
-  const l=S.plants.map(p=>[plantCode(p),p.name]).filter(x=>x[0]);
-  return `<div style="font-size:16px;margin:0 0 10px">After Pair, your sensor flashes 3 times. If another one flashes, just pick again.</div>`+(l.length?`<div style="font-weight:700;font-size:16px;margin-bottom:6px">Not these, your other plants have them:</div><div class="g${l.length>5?" two":""}${l.length>16?" many":""}">${l.map(x=>`<div class="k"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join("")}</div>`:"");
+const codeRows=(l,c="")=>l.length?`<div class="g ${c}${l.length>5?" two":""}">${l.map(x=>`<div class="k"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join("")}</div>`:"";
+function pickFirst(free,used,name){
+  return `<h1 style="font-size:28px;margin:8px 0 14px">Touch ${name?"the sensor of "+esc(name):"the new sensor"} with your phone</h1>${free.length?`<div class="t">${free.length>1?"Then pick one of these:":"Then pick this one:"}</div>${codeRows(free.map(c=>[c,""]),"free")}`:`<div class="t">Then pick the number with the fullest bar.</div>`}
+   <button class="btn" data-go style="margin-top:16px;min-height:60px;font-size:20px">Show the sensors</button><button class="btn alt" data-no>Cancel</button>
+   ${used.length?`<div class="t" style="margin-top:22px;font-size:16px">Already taken, not these:</div>${codeRows(used)}`:""}<div class="note" style="margin-top:14px;font-size:15px">After Pair, its light flashes 3 times. If another sensor flashes, just pick again.</div>`;
 }
 const closeKey=()=>{const k=document.getElementById("pickkey");if(k)k.remove()};
 // Where Chrome allows it (its two Bluetooth switches are on), a sensor picked once on this phone is found again without the list,
@@ -1862,7 +1871,7 @@ function findTick(){
   const big=document.getElementById("fring"),tx=document.getElementById("ftext");
   if(big)big.style.transform=`scale(${(.35+.65*k).toFixed(2)})`;
   const used=!o&&Object.keys(F.seen).some(x=>now-F.seen[x].t<6000);
-  const t=!o?(used?"Only sensors of your other plants here. Move closer to the new one":now-F.since>15000?"I hear no free sensor yet. Walk to the plant":"Listening…"):k<.25?"Far away":k<.5?"Getting closer":k<.72?"Very close":"Touch the sensor with the phone";
+  const t=!o?(used?"Move closer to the new sensor":now-F.since>15000?"I hear no free sensor yet. Walk to the plant":"Listening…"):k<.25?"Far away":k<.5?"Getting closer":k<.72?"Very close":"Touch the sensor with the phone";
   if(tx&&tx.textContent!==t)tx.textContent=t;
   if(o&&now-F.beep>1100-950*k){F.beep=now;findBeep(k)}
 }
@@ -1886,8 +1895,8 @@ function vFind(){
   if(!F.on)return wrap("Detector paused",`<button class="btn" data-a="find" data-id="${esc(F.id)}">Start again</button>`);
   const slow=APP?"":`<div id="fslow" hidden><button class="btn alt" data-a="${p?"readnow":"phonescan"}" data-id="${esc(F.id)}" data-list="1">It takes long. Use the list instead</button></div>`;
   if(F.want||F.yes)return wrap(F.want?"Reading "+who:"Sensor found",`<div style="margin:12px auto">${SPROUT(110)}</div><div id="fwait" role="status" class="note" style="font-size:18px;min-height:48px">Hold the phone next to the plant…</div>${F.yes?`<button class="btn" data-a="findlater">Continue, read the soil later</button>`:""}${slow}`);
-  if(F.hit)return wrap("Found it!",`<div style="font-size:64px;line-height:1.2">✓</div><div class="note" style="font-size:18px">Sensor ${codeOf(F.hit)}<br>Is this the one in ${who}?</div><button class="btn" data-a="findyes" style="min-height:60px;font-size:20px">Yes</button><button class="btn alt" data-a="findno">No, keep looking</button>`);
-  return wrap("Move the phone to the sensor",`<div class="note" style="font-size:16px">The closer you are, the faster it beeps.</div><div style="width:230px;height:230px;margin:18px auto;border-radius:50%;background:var(--card2);display:grid;place-items:center"><div id="fring" style="width:210px;height:210px;border-radius:50%;background:#93D67B;transform:scale(.35);transition:transform .25s"></div></div><div id="ftext" role="status" style="font-size:22px;font-weight:700;min-height:60px">Listening…</div>`);
+  if(F.hit)return wrap("Found it!",`<div style="font-size:64px;line-height:1.2">✓</div><div style="font-size:24px;line-height:1.35">Are you touching the sensor of ${who}?</div><button class="btn" data-a="findyes" style="min-height:84px;font-size:30px;margin-top:18px">Yes</button><button class="btn alt" data-a="findno" style="min-height:64px;font-size:20px">No, keep looking</button>`);
+  return wrap("Touch the sensor with your phone",`<div style="font-size:22px;line-height:1.35">The circle grows and the phone buzzes when you are close.</div><div style="width:230px;height:230px;margin:18px auto;border-radius:50%;background:var(--card2);display:grid;place-items:center"><div id="fring" style="width:210px;height:210px;border-radius:50%;background:#93D67B;transform:scale(.35);transition:transform .25s"></div></div><div id="ftext" role="status" style="font-size:30px;line-height:1.2;font-weight:700;min-height:76px">Listening…</div>`);
 }
 const ANIM={};
 /* ---------- Sharing: QR code, approval, people ---------- */
